@@ -144,7 +144,7 @@ fun BulkMoreSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
     ) {
         Column(
             modifier = Modifier

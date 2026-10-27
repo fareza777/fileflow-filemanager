@@ -44,12 +44,22 @@ object Formatters {
 
     fun relative(epochMillis: Long, now: Long = System.currentTimeMillis()): String {
         val delta = now - epochMillis
+        val indonesian = Locale.getDefault().language == "id"
         return when {
             delta < 0 -> dateTime(epochMillis)
-            delta < 60_000 -> "just now"
-            delta < 3_600_000 -> "${delta / 60_000} min ago"
-            delta < 86_400_000 -> "${delta / 3_600_000} h ago"
-            delta < 7 * 86_400_000L -> "${delta / 86_400_000} d ago"
+            delta < 60_000 -> if (indonesian) "baru saja" else "just now"
+            delta < 3_600_000 -> {
+                val minutes = delta / 60_000
+                if (indonesian) "$minutes mnt lalu" else "$minutes min ago"
+            }
+            delta < 86_400_000 -> {
+                val hours = delta / 3_600_000
+                if (indonesian) "$hours jam lalu" else "$hours h ago"
+            }
+            delta < 7 * 86_400_000L -> {
+                val days = delta / 86_400_000
+                if (indonesian) "$days hari lalu" else "$days d ago"
+            }
             else -> date(epochMillis)
         }
     }

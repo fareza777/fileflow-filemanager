@@ -3,7 +3,8 @@
 A modern Android file manager with a rule engine that keeps storage tidy — built
 offline-first, privacy-first, and ready for a Google Play release.
 
-Kotlin · Jetpack Compose · Material 3 · Hilt · Room · WorkManager · AdMob
+Kotlin · Jetpack Compose · Material 3 · Hilt · Room · WorkManager · AdMob ·
+ML Kit · TensorFlow Lite
 
 ---
 
@@ -30,6 +31,26 @@ search is a SQL query rather than a full filesystem walk. It is built on first
 launch, refreshed by an idle-time worker, and updated inline whenever the app
 moves or deletes something.
 
+**Search inside files.** A second index reads the text out of every readable
+document — plain text, code, JSON, CSV, logs, and PDFs through a real parser —
+and answers two different questions: the words in the file, with a snippet
+around each hit, and what the file is *about*, through a local hashed-vector
+embedding that finds documents sharing vocabulary without sharing phrases. Both
+modes are built on demand, bounded by file size, and the screen shows how old
+the index is, so a stale answer is the user's decision rather than a silent
+failure.
+
+**Photo search.** A one-time, on-device pass over the photo library, built in
+three tiers. The text tier reads what is printed in a photo — a transfer
+receipt, a screenshot, a whiteboard — with ML Kit's on-device recogniser; the
+theme tier labels what the photo shows and maps those labels through an
+Indonesian vocabulary (`kerja bakti`, `bukti transfer`, `makanan`); and the
+optional meaning tier runs a MobileCLIP2 model, downloaded on request and
+deletable, that puts a phrase and a picture in the same vector space, so a photo
+of people clearing a ditch can be found with no text in it at all. Re-indexing
+skips unchanged photos by modification time and size, the pass survives leaving
+the app, and nothing in it is uploaded.
+
 **Calendar.** Every month laid out as a grid, with each day shaded by how many
 files arrived on it. Tap a day to see exactly what landed: photos render as a
 thumbnail gallery, documents as a list, and the whole day can be multi-selected,
@@ -44,15 +65,21 @@ that is one tap away instead of buried in a menu.
 
 **Safety rail.** Nothing happens without a preview: the preview lists every file
 and its destination, and the run writes to an undo journal as it goes. Undoing a
-run restores every file. Deletions go to a `.fileflow/trash` folder on the same
-volume so they stay instant, and are purged after the retention window.
+run restores every file. The Recent changes screen lists each journal group — a
+rule run, a rename batch, a delete — with one-tap undo. Deletions go to a
+`.fileflow/trash` folder on the same volume so they stay instant, and are purged
+after the retention window.
 
 **Smart rename.** Detects file names that are impossible to search —
 `IMG_20230101_120000.jpg`, `a3f9c1b2.pdf`, `report (1) (1).pdf`, wrong
 extensions. Recovers dates hidden inside names, strips download-manager noise,
 repairs the extension from the file's magic bytes, and proposes a readable name
 with the reason shown. Nothing is renamed without approval, and the whole batch
-is one undo.
+is one undo. A second mode runs the other way round: select a hundred files,
+write one pattern — `{date} {category} {parent} {n}`, `Trip {year}-{month}`, any
+of the placeholders the screen lists — and the preview shows the exact resulting
+name for every file, with illegal characters cleaned, collisions resolved, and
+unknown placeholders named before anything is written.
 
 **Cleaners.** Duplicate finder (size → prefix hash → full hash), large-file
 scanner, junk cleaner (empty files and folders, temp data, crash logs, stale
@@ -64,7 +91,9 @@ into a rule in one tap.
 own SigV4 signing), SFTP and SMB (JSch and jcifs-ng, both pure Java). A remote
 folder browses like a local one — download, upload, new folder, rename, delete,
 multi-select — and saved passwords are encrypted with a key that never leaves
-the device's keystore.
+the device's keystore, where the device provides one. SFTP remembers a server's
+host key on first use, and a different key for a host it has seen before stops
+the connection instead of being waved through.
 
 **Dual pane.** Two folders at once, stacked in portrait and side by side in
 landscape, with copy and move going from the pane holding the selection to the
@@ -116,8 +145,9 @@ crashes.
 start the server, open the address it shows in a browser on the computer, and
 browse, download and upload from there. Every local address is listed — Wi-Fi,
 hotspot, and USB tethering — because the reachable one depends on which network
-the other device is on. It runs in a foreground service, so leaving the screen
-or locking the phone keeps the connection up.
+the other device is on, and the same link is drawn as a QR code so the phone can
+be pointed at instead of typed. It runs in a foreground service, so leaving the
+screen or locking the phone keeps the connection up.
 
 **Delta sync.** The same server also answers with a file's *pieces* instead of
 the file: `/api/manifest` returns the content-defined chunks with their hashes,
@@ -129,15 +159,20 @@ Transfer screen has the client half: point it at another phone running FileFlow,
 give it that phone's token, and it will show how much has to move before moving
 anything.
 
-**Power access.** `Android/data` and its neighbours are unreadable to every app
-by design, which is why most file managers show them as empty. With **Shizuku**
-(a service running with the shell's rights, no root needed) or on a rooted
-device, FileFlow can read them: browse such a folder, copy a file out into
-ordinary storage where the rest of the app can work with it, or delete one. The
-Shizuku path binds a small service of the app's own that runs with the shell's
-uid; every path that goes into a command is quoted, and the quoting is unit
-tested, because a path with a quote in it is otherwise a path that runs
-commands. Nothing here is required for the rest of the app to work.
+**Folder sync.** A pair of folders can be kept in step on a schedule — every six
+hours, daily or weekly — in one direction or both. Every run starts with a plan:
+what will be copied each way, what a mirror would delete, and which files differ
+on both sides and will be kept, because without a record of which side changed
+last, overwriting one is a coin toss. Mirror deletions go to FileFlow Trash. The
+plan is a pure decision table shown before anything moves, and the saved job is
+what lets a 3 a.m. run act on an intent the user approved while looking at it.
+
+**Versions.** A file's history is stored as content-defined chunks, not copies:
+a version is an ordered list of chunk hashes, so editing a paragraph in a 40 MB
+document costs the chunks it touched. The Versions screen stores a version,
+restores one as a new file rather than overwriting the current one, deletes one,
+and reports what chunk sharing saved against plain copies. The store lives in
+the app's private folder and is removed with the app.
 
 **Compress and convert.** ZIP, TAR and TAR.GZ, with the compression level chosen
 rather than assumed; extraction reads each of them back, with the same
@@ -153,7 +188,9 @@ down, like `Android/media`. From there you can keep drilling: the header carries
 a breadcrumb, back steps up one level before it leaves the screen, category
 chips filter the tree by kind, and every folder is judged by how much of the
 filtered category it holds. A finished analysis is reused for a few minutes, so
-re-opening the screen is instant; the refresh button always re-walks.
+re-opening the screen is instant; the refresh button always re-walks. Installed
+apps are counted too, with a door into App backup, because they take space
+without living in a folder the walk can see.
 
 ---
 
@@ -163,22 +200,34 @@ re-opening the screen is instant; the refresh button always re-walks.
 app/src/main/java/com/fileflow/app/
 ├── core/
 │   ├── model/         FileItem, FileCategory, VolumeInfo, SortOrder
-│   ├── storage/       Volumes, permissions, file operations, trash
-│   ├── analysis/      Hashing, content-defined chunking, type detection, Merkle
+│   ├── storage/       Volumes, permissions, file operations, trash, archives
+│   ├── fs/            The remote-filesystem interface
+│   ├── analysis/      Hashing, chunking, type detection, text extraction, vectors
 │   ├── delta/         The piece list and the transfer that follows from it
-│   ├── privileged/    Shizuku and root: the shell's eyes, and the quoting
+│   ├── semantic/      MobileCLIP downloads, tokenizer, photo vectors
+│   ├── vision/        Photo text, labels, themes, the photo index
 │   └── util/          Formatters, path rules, MIME and magic-byte detection
 ├── data/
 │   ├── db/            Room entities, DAOs, database
 │   ├── prefs/         DataStore settings
-│   └── repo/          Browsing, actions + journal, rules, trash
+│   └── repo/          Browsing, actions + journal, rules, content index, trash
 ├── domain/
+│   ├── apps/          Installed-app APK backup
+│   ├── compare/       Directory comparison
+│   ├── convert/       Image, PDF and M4A conversion
+│   ├── privacy/       Metadata stripping without re-encoding
+│   ├── recovery/      Erasure coding and capacity verification
+│   ├── remote/        WebDAV, S3, SFTP, SMB, secrets and host keys
+│   ├── rename/        Name heuristics, smart rename, name templates
 │   ├── rules/         Specs, matcher, planner, executor, undo, scheduler, worker
-│   ├── rename/        Name heuristics, smart rename engine, name templates
 │   ├── scan/          Analyzer, duplicates, junk, insights, trash janitor
+│   ├── search/        Streaming name search
+│   ├── sync/          Saved folder pairs, planner, runner, scheduler
 │   ├── timeline/      Media-index month queries for the calendar
-│   └── search/        Streaming search engine
+│   ├── transfer/      The HTTP server that serves storage to a browser
+│   └── versions/      The chunked version store
 ├── di/                Hilt modules
+├── service/           Transfer, model-download and photo-index services
 └── ui/                Theme, components, screens, navigation, shared intents
 ```
 
@@ -201,9 +250,11 @@ preview, the rename engine and the rules planner, so a preview cannot promise an
 outcome the executor will not produce.
 
 **Search reads an index, not the filesystem.** `FileIndexRepository` keeps a row
-per file, refreshed in the background and updated inline after every mutation.
-A live walk is still there as the fallback for the first launch before the index
-exists.
+per file, refreshed in the background and updated inline after every mutation. A
+live walk is still there as the fallback for the first launch before the index
+exists. Content search has its own index, `ContentIndexRepository`, because the
+question is different: it stores extracted text and one vector per document, and
+rebuilds wholesale rather than pretending two days of rows are one answer.
 
 **Recent files merge two sources.** The index knows every file, including the
 formats the media scanner never reports; MediaStore is always current for the
@@ -242,7 +293,23 @@ there should have been 12, and one edited line moving half the file over the
 network instead of a few percent. The mask now tests the high bits, where the
 bytes are mixed. There is a test for the property that matters — a one-line edit
 must move a small fraction — and another that counts the bytes a real server
-sends over a real socket, so the claim is measured rather than assumed.
+sends over a real socket, so the claim is measured rather than assumed. The same
+chunker backs version history: one stored copy per chunk, and a version is the
+list of hashes that rebuilds it.
+
+**A sync decides before it moves.** `SyncPlanner` is a pure function from a
+comparison to a plan — copies each way, mirror deletions, and the conflicts it
+refuses to overwrite. The screen shows that plan, and only then does
+`SyncRunner` touch the disk. Saving the pair and direction is part of the
+design, not a convenience: a run at 3 a.m. has no user to ask, so it acts on the
+intent recorded while the user was looking.
+
+**The optional model is chosen by measurement, not by filename.** The model
+repository publishes two MobileCLIP files that are the same size to the byte. In
+one, the text tower pools position 0, and every sentence comes out almost the
+same vector — cos("a photo of a cat", "a photo of a dog") = 0.999 — so every
+query ranks the photos identically. The `_last` file pools the end-of-text token,
+which is what CLIP was trained on, and the local filename says so.
 
 **Scanners work on `Candidate`, not `File`.** The matcher, the rename heuristics
 and the schedulers are pure functions over a value type, which is why they are
@@ -264,12 +331,13 @@ tree is the most expensive thing the app does.
 
 ## Building
 
-Requirements: JDK 17 or newer, Android SDK with platform 36.
+Requirements: JDK 17 or newer, Android SDK with platform 36. The app runs on
+Android 8.0 (API 26) and newer.
 
 ```bash
 ./gradlew assembleDebug        # APK for a device
 ./gradlew bundleRelease        # AAB for Play
-./gradlew testDebugUnitTest    # 185 unit tests
+./gradlew testDebugUnitTest    # 310 unit tests
 ./gradlew lintDebug            # lint, run deliberately — a release pass takes a long time
 ```
 
@@ -281,8 +349,10 @@ Outputs:
 ### Signing
 
 Release builds are signed with the upload key described in `key.properties`
-(gitignored). Without that file the build falls back to the debug key so a clean
-clone still produces something installable.
+(gitignored). Without that file, asking for a release build stops with the
+missing keys named — there is no silent fallback to the debug key, because an
+artefact signed with it can never be updated. Debug builds work on a clean clone
+without the key.
 
 **Back up `fileflow-upload.jks` and `key.properties`.** Losing the upload key is
 recoverable if Play App Signing is enabled, but it is an avoidable support
@@ -312,14 +382,16 @@ flow says a request is allowed.
 | Permission | Purpose |
 | --- | --- |
 | `MANAGE_EXTERNAL_STORAGE` | Browsing and organising files outside the app folder — the core function of a file manager. Declared in Play Console as *File management*. |
-| `READ`/`WRITE_EXTERNAL_STORAGE` (maxSdk 29) | The same access on Android 9 and older. |
-| `POST_NOTIFICATIONS` | Optional summary after a scheduled rule runs, and the transfer server's notification. |
-| `RECEIVE_BOOT_COMPLETED` | Re-arms scheduled rules after a restart. |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keeps the transfer server answering while the app is not on screen. |
-| `INTERNET`, `ACCESS_NETWORK_STATE`, `AD_ID` | AdMob, the transfer server, and remote storage. |
-| `moe.shizuku.manager.permission.API_V23` | Optional, and only for Power access. Granted by the user inside the Shizuku app, never requested at install time; without it the app behaves exactly as it does without Shizuku installed. |
+| `READ_EXTERNAL_STORAGE` (maxSdk 32), `WRITE_EXTERNAL_STORAGE` (maxSdk 29) | The same access on Android 12L and older. |
+| `POST_NOTIFICATIONS` | Optional summary after a scheduled rule runs, the transfer server's notification, and progress for model downloads and photo reading. |
+| `RECEIVE_BOOT_COMPLETED` | Re-arms scheduled rules and saved folder syncs after a restart. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keeps the transfer server, model download and photo indexing running while the app is not on screen. |
+| `INTERNET`, `ACCESS_NETWORK_STATE`, `AD_ID` | AdMob, remote storage, the transfer server, and the optional on-device model downloads. |
 
-No account, no backend, no analytics. Nothing is uploaded.
+No account, no backend, no analytics. The app uploads nothing on its own: the
+network is used for ads, for a model the user chooses to download, for remote
+storage the user configures, and for the transfer server the user starts. Photo
+text, labels and vectors never leave the device.
 
 ---
 

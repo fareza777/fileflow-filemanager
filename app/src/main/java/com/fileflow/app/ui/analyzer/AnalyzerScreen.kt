@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,16 +37,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.pluralStringResource
@@ -76,6 +81,7 @@ import com.fileflow.app.ui.components.BreadcrumbBar
 import com.fileflow.app.ui.components.ConfirmDialog
 import com.fileflow.app.ui.components.EmptyState
 import com.fileflow.app.ui.components.FileVisuals
+import com.fileflow.app.ui.components.FilterTab
 import com.fileflow.app.ui.components.ProgressPanel
 import com.fileflow.app.ui.components.SectionCard
 import com.fileflow.app.ui.components.SectionHeader
@@ -84,6 +90,7 @@ import com.fileflow.app.ui.components.SelectionActionBar
 import com.fileflow.app.ui.components.StatPill
 import com.fileflow.app.ui.components.StorageBar
 import com.fileflow.app.ui.components.UsageRow
+import com.fileflow.app.ui.theme.monoStyle
 import com.fileflow.app.ui.util.FileIntents
 import com.fileflow.app.ui.util.UiMessage
 import com.fileflow.app.ui.util.showMessage
@@ -215,6 +222,9 @@ fun AnalyzerScreen(
                         }
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                ),
             )
         },
         bottomBar = {
@@ -270,7 +280,7 @@ fun AnalyzerScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.running) {
@@ -293,7 +303,10 @@ fun AnalyzerScreen(
                         title = stringResource(R.string.analyzer_title),
                         body = stringResource(R.string.analyzer_empty_hint),
                         action = {
-                            Button(onClick = viewModel::refresh) {
+                            Button(
+                                onClick = viewModel::refresh,
+                                shape = RoundedCornerShape(6.dp),
+                            ) {
                                 Text(stringResource(R.string.analyzer_scan))
                             }
                         },
@@ -308,14 +321,14 @@ fun AnalyzerScreen(
                         item {
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
                             ) {
                                 state.volumes.forEach { volume ->
-                                    FilterChip(
+                                    FilterTab(
+                                        label = volume.label,
                                         selected = volume.rootPath == state.volumePath ||
                                             (state.volumePath.isBlank() && volume.rootPath == state.root),
                                         onClick = { viewModel.setVolume(volume.rootPath) },
-                                        label = { Text(volume.label) },
                                     )
                                 }
                             }
@@ -323,7 +336,10 @@ fun AnalyzerScreen(
                     }
 
                     item {
-                        SectionCard {
+                        SectionCard(
+                            flat = true,
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 10.dp),
+                        ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 StatPill(
                                     label = stringResource(R.string.analyzer_total),
@@ -334,7 +350,6 @@ fun AnalyzerScreen(
                                     label = stringResource(R.string.common_files),
                                     value = result.totalFiles.toString(),
                                     modifier = Modifier.weight(1f),
-                                    accent = MaterialTheme.colorScheme.tertiary,
                                 )
                             }
                             if (result.volumeTotal > 0) {
@@ -370,7 +385,10 @@ fun AnalyzerScreen(
                     }
                 } else {
                     item {
-                        SectionCard(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+                        SectionCard(
+                            flat = true,
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        ) {
                             BreadcrumbBar(
                                 segments = crumbs,
                                 onJump = { path ->
@@ -386,30 +404,26 @@ fun AnalyzerScreen(
                     item { SectionHeader(stringResource(R.string.analyzer_by_category)) }
                     item {
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(horizontal = 2.dp),
                         ) {
                             item {
-                                FilterChip(
+                                FilterTab(
+                                    label = stringResource(R.string.search_any),
                                     selected = state.category == null,
                                     onClick = { viewModel.setCategory(null) },
-                                    label = { Text(stringResource(R.string.search_any)) },
                                 )
                             }
                             items(
                                 result.categories,
                                 key = { it.category.name },
                             ) { usage ->
-                                FilterChip(
+                                FilterTab(
+                                    label = "${labelForCategory(usage.category)} · ${
+                                        Formatters.bytes(usage.bytes)
+                                    }",
                                     selected = state.category == usage.category,
                                     onClick = { viewModel.setCategory(usage.category) },
-                                    label = {
-                                        Text(
-                                            text = "${labelForCategory(usage.category)} · ${
-                                                Formatters.bytes(usage.bytes)
-                                            }"
-                                        )
-                                    },
                                 )
                             }
                         }
@@ -442,7 +456,10 @@ fun AnalyzerScreen(
 
                 if (state.entries.isEmpty() && !state.loadingEntries) {
                     item {
-                        SectionCard {
+                        SectionCard(
+                            flat = true,
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 12.dp),
+                        ) {
                             Text(
                                 text = stringResource(R.string.analyzer_none),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -495,6 +512,13 @@ fun AnalyzerScreen(
                         } else {
                             Icons.AutoMirrored.Filled.InsertDriveFile
                         },
+                        typeLabel = if (entry.isDirectory) {
+                            null
+                        } else {
+                            FileVisuals.typeLabel(
+                                com.fileflow.app.core.util.MimeTypes.extensionOf(entry.name)
+                            )
+                        },
                         muted = !entry.measured,
                         showChevron = entry.isDirectory,
                         selected = entry.path in state.selection,
@@ -529,6 +553,9 @@ fun AnalyzerScreen(
                             fraction = file.sizeBytes.toFloat() / largestShare.toFloat(),
                             accent = FileVisuals.accentFor(category),
                             icon = Icons.AutoMirrored.Filled.InsertDriveFile,
+                            typeLabel = FileVisuals.typeLabel(
+                                com.fileflow.app.core.util.MimeTypes.extensionOf(file.name)
+                            ),
                             showChevron = true,
                             selected = file.path in state.selection,
                             selectable = state.selecting,
@@ -663,53 +690,48 @@ private fun DestinationDialog(
  */
 @Composable
 private fun AppsCard(summary: AppSummary, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+        Row(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 2.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Filled.Android,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(21.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.analyzer_apps),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.analyzer_apps_detail,
+                        summary.count,
+                        Formatters.bytes(summary.bytes),
+                    ),
+                    style = monoStyle(size = 13.sp, lineHeight = 17.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
         }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.analyzer_apps),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = stringResource(
-                    R.string.analyzer_apps_detail,
-                    summary.count,
-                    Formatters.bytes(summary.bytes),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
 }
 

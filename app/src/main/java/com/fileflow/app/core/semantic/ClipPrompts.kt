@@ -86,6 +86,45 @@ object ClipPrompts {
         "jalan" to listOf("a photo of a road", "a photo of a street with traffic"),
         "toko" to listOf("a photo of a shop", "a photo of goods in a store"),
         "pasar" to listOf("a photo of a market with stalls", "a photo of vegetables at a market"),
+
+        // Everyday moments the label table cannot name: time of day, weather,
+        // celebrations, and the screens people screenshot.
+        "malam" to listOf("a photo taken at night", "a night scene with lights"),
+        "pagi" to listOf("a photo taken in the morning", "morning light outdoors"),
+        "senja" to listOf("a photo of a sunset", "a sunset sky over the horizon"),
+        "hujan" to listOf("a photo of rain", "a rainy day outside"),
+        "jalan-jalan" to listOf("a photo of a street scene", "people walking around outdoors"),
+        "ulang tahun" to listOf(
+            "a photo of a birthday celebration with a cake",
+            "a birthday party with decorations",
+        ),
+        "pernikahan" to listOf("a photo of a wedding ceremony", "a bride and groom"),
+        "nikahan" to listOf("a photo of a wedding ceremony", "a bride and groom"),
+        "wisuda" to listOf(
+            "a photo of a graduation ceremony",
+            "graduates wearing caps and gowns",
+        ),
+        "konser" to listOf("a photo of a concert stage with lights", "a crowd at a music concert"),
+        "masak" to listOf("a photo of someone cooking in a kitchen", "food being cooked in a pan"),
+        "memasak" to listOf("a photo of someone cooking in a kitchen", "food being cooked in a pan"),
+        "buku" to listOf("a photo of a book", "books on a table"),
+        "wajah" to listOf("a close up photo of a person's face", "a portrait of a person"),
+        "chat" to listOf(
+            "a screenshot of a chat conversation",
+            "a messaging app conversation on a phone screen",
+        ),
+        "pesan" to listOf("a screenshot of messages on a phone screen", "a chat conversation"),
+        "resi" to listOf(
+            "a photo of a shipping label on a package",
+            "a parcel with a delivery receipt",
+        ),
+        "paket" to listOf("a photo of a cardboard package", "a parcel ready for delivery"),
+        "surat" to listOf("a photo of a letter on paper", "a formal letter document"),
+        "tugas" to listOf("a photo of school homework on paper", "a worksheet with writing"),
+        "presentasi" to listOf(
+            "a photo of a presentation slide on a screen",
+            "a person presenting in front of a screen",
+        ),
     )
 
     /** CLIP's templates: a bare noun retrieves visibly worse than a sentence. */

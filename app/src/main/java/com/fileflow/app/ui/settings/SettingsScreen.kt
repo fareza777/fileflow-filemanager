@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,7 +43,7 @@ import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -50,6 +53,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,12 +63,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,9 +88,10 @@ import com.fileflow.app.ui.components.InlineAction
 import com.fileflow.app.ui.components.AdBanner
 import com.fileflow.app.ui.components.AdsConsent
 import com.fileflow.app.ui.components.ConfirmDialog
-import com.fileflow.app.ui.components.SectionCard
 import com.fileflow.app.ui.theme.PaletteColors
+import com.fileflow.app.ui.theme.monoStyle
 import com.fileflow.app.ui.theme.paletteColors
+import com.fileflow.app.ui.theme.sectionLabelStyle
 import com.fileflow.app.ui.rememberCanPostNotifications
 import com.fileflow.app.ui.rememberNotificationPermissionRequest
 import com.fileflow.app.ui.requestAllFilesAccess
@@ -234,26 +241,25 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
         },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item {
-                Column(Modifier.padding(top = 8.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.settings_intro_title), style = MaterialTheme.typography.headlineMedium)
-                    Text(stringResource(R.string.settings_intro_desc), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                        Text(stringResource(R.string.settings_local_badge),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
+                Text(
+                    text = "FILEFLOW ${BuildConfig.VERSION_NAME} · " +
+                        stringResource(R.string.settings_local_badge),
+                    style = monoStyle(size = 12.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                )
             }
             item {
                 MenuCard(
@@ -269,7 +275,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .clickable {
                                 requestAllFilesAccess(context)
                                 viewModel.refreshAccess()
@@ -302,29 +308,23 @@ fun SettingsScreen(
                     summary = labelForTheme(state.settings.themeMode) + " · " + labelForColorTheme(state.settings.colorTheme),
                     initiallyExpanded = true,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.settings_theme),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SettingsLabel(stringResource(R.string.settings_theme))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
                             ThemeMode.entries.forEach { mode ->
-                                FilterChip(
+                                ChoiceTab(
+                                    label = labelForTheme(mode),
                                     selected = state.settings.themeMode == mode,
                                     onClick = { viewModel.setTheme(mode) },
-                                    label = { Text(labelForTheme(mode)) },
                                 )
                             }
                         }
-                        Text(
-                            text = stringResource(R.string.settings_color_theme),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        SettingsLabel(stringResource(R.string.settings_color_theme))
                         PaletteRow(
                             current = state.settings.colorTheme,
                             onSelect = viewModel::setColorTheme,
@@ -466,13 +466,13 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         RenameConvention.entries.forEach { convention ->
-                            FilterChip(
+                            ChoiceTab(
+                                label = labelForConvention(convention),
                                 selected = state.settings.renameConvention == convention,
                                 onClick = { viewModel.setRenameConvention(convention) },
-                                label = { Text(labelForConvention(convention)) },
                             )
                         }
                     }
@@ -538,7 +538,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(4.dp))
                                 .clickable(onClick = onOpenAbout)
                                 .padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -588,59 +588,112 @@ fun SettingsScreen(
 }
 
 /**
- * One settings menu, as one card: title on top, its controls below it.
+ * One settings section: a mono label, a one-line summary, and its controls.
  *
- * The screen used to float a bare header row above each block, which read as
- * fragments of a list rather than one card per menu. Folding the header in —
- * with the same tinted icon badge the rest of the app uses — makes every menu
- * a self-contained card stacked top-down.
+ * No card and no tinted icon tile: the screen is one continuous sheet divided
+ * by hairlines, which reads as a tool rather than a stack of widgets.
  */
 @Composable
 private fun MenuCard(
     title: String,
     icon: ImageVector,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     summary: String,
     initiallyExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
-    SectionCard(contentPadding = PaddingValues(12.dp)) {
-        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .semantics { stateDescription = description }
-                    .clickable(role = Role.Button) { expanded = !expanded }.padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(iconTint.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(18.dp),
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(4.dp))
+                .semantics { stateDescription = description }
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .padding(horizontal = 2.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(17.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title.uppercase(),
+                    style = sectionLabelStyle(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                if (expanded) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        AnimatedVisibility(expanded) {
+            Column(
+                modifier = Modifier.padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.9.sp, lineHeight = 16.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+@Composable
+private fun ChoiceTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val selectedLine = MaterialTheme.colorScheme.primary
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp)
+            .drawBehind {
+                if (selected) {
+                    drawLine(
+                        color = selectedLine,
+                        start = androidx.compose.ui.geometry.Offset(0f, size.height),
+                        end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+                        strokeWidth = 2.dp.toPx(),
                     )
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(summary, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(if (expanded) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight,
-                    contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            AnimatedVisibility(expanded) {
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), content = content)
-            }
-        }
+            },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
     }
 }
 
@@ -680,45 +733,43 @@ private fun PaletteChip(
     // shows what those choices actually produce right now.
     val colors = paletteColors(theme)
         ?: PaletteColors(scheme.primary, scheme.secondary, scheme.tertiary)
-    val shape = RoundedCornerShape(18.dp)
 
-    Surface(
+    Column(
         modifier = Modifier
-            .clip(shape)
-            .clickable(onClick = onClick),
-        shape = shape,
-        color = if (selected) {
-            scheme.primaryContainer.copy(alpha = 0.6f)
-        } else {
-            scheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.5f),
-        ),
+            .width(82.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .border(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outlineVariant,
+                    shape = RoundedCornerShape(3.dp),
+                )
+                .padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(colors.primary, colors.secondary, colors.tertiary).forEach { dot ->
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(dot),
-                    )
-                }
+            listOf(colors.primary, colors.secondary, colors.tertiary).forEach { band ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(band),
+                )
             }
-            Text(
-                text = labelForColorTheme(theme),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-                maxLines = 1,
-            )
         }
+        Text(
+            text = labelForColorTheme(theme).uppercase(),
+            style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.3.sp, lineHeight = 16.sp),
+            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
@@ -730,14 +781,18 @@ private fun SwitchRow(
     subtitle: String? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
@@ -755,7 +810,7 @@ private fun LinkRow(label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(4.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

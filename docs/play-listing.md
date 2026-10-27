@@ -59,9 +59,9 @@ CLEAN UP WITHOUT FEAR
 • Trash: deletions wait 30 days before they are gone for good
 
 FAST, AND PRIVATE BY DESIGN
-• No account. No sign-up. No cloud. No analytics.
-• Your files never leave your phone — there is no server to send them to
-• Works completely offline; browsing and rules need no connection at all
+• No account. No sign-up. No FileFlow cloud. No analytics.
+• Your files stay on your phone unless you send them to a server you configured
+• Works offline; browsing, rules and cleanup need no connection at all
 • Material 3 design with full dark mode and wallpaper-based colours
 • Ads are limited to three screens and never appear in the browser, search or preview
 
@@ -104,9 +104,9 @@ BERSIHKAN TANPA RAGU
 • Sampah: file terhapus menunggu 30 hari sebelum benar-benar hilang
 
 CEPAT DAN PRIVAT
-• Tanpa akun. Tanpa daftar. Tanpa cloud. Tanpa pelacak.
-• File-mu tidak pernah keluar dari HP — memang tidak ada servernya
-• Bekerja penuh secara offline; penjelajahan dan aturan tidak butuh internet
+• Tanpa akun. Tanpa daftar. Tanpa cloud FileFlow. Tanpa pelacak.
+• File-mu tetap di HP, kecuali kamu sendiri mengirimnya ke server yang kamu atur
+• Bekerja offline; penjelajahan, aturan, dan pembersihan tidak butuh internet
 • Desain Material 3 dengan dark mode penuh dan warna mengikuti wallpaper
 • Iklan hanya di tiga layar dan tidak pernah muncul di penjelajah file, pencarian, atau pratinjau
 
@@ -168,13 +168,16 @@ unattended on a schedule, and cannot perform the storage-wide duplicate and junk
 scans that are the app's distinguishing features. The app is a file manager, not
 a utility that happens to touch storage as a side effect.
 
-FileFlow performs no data collection and transmits no file data anywhere. All
-processing happens on the device. The only network traffic is Google AdMob, used
-for the banner ads described in the privacy policy.
+FileFlow performs no data collection and sends nothing to the developer. All
+file processing happens on the device. Network traffic is limited to Google
+AdMob for the banner ads, model downloads the user starts, remote storage the
+user configures, and the local transfer server the user starts.
 
-The app also declares READ_EXTERNAL_STORAGE and WRITE_EXTERNAL_STORAGE with
-maxSdkVersion 29 for the same functionality on Android 9 and older, and
-POST_NOTIFICATIONS (optional) to report the result of a scheduled rule.
+The app also declares READ_EXTERNAL_STORAGE with maxSdkVersion 32 and
+WRITE_EXTERNAL_STORAGE with maxSdkVersion 29 for the same functionality on older
+Android versions, POST_NOTIFICATIONS (optional) to report a scheduled rule's
+result and foreground-service progress, and FOREGROUND_SERVICE_DATA_SYNC for the
+transfer server, model download and photo reading.
 ```
 
 ---
@@ -202,8 +205,8 @@ data under its own privacy policy; this data is not received by the developer.
 
 | Question | Answer |
 | --- | --- |
-| Is all of the user data encrypted in transit? | Not applicable — no data is transmitted by the app. |
-| Do you provide a way for users to request that their data is deleted? | Not applicable — no data is collected. Uninstalling the app deletes all locally stored data. |
+| Is all of the user data encrypted in transit? | Not applicable — no user data is collected or shared by the developer. Network traffic is limited to ads, model downloads, remote storage the user configures, and the user's local transfer server. |
+| Do you provide a way for users to request that their data is deleted? | Not applicable — no data is collected. Uninstalling the app deletes all app-private data; FileFlow Trash is a folder on the user's own storage and can be emptied from the app. |
 | Has your app been independently validated against a security standard? | No |
 
 ---

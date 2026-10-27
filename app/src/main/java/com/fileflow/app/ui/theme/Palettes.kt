@@ -7,64 +7,57 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.fileflow.app.data.prefs.ColorTheme
 
-/** The three accents of a palette, for the swatch in Settings. */
+/** The action colour and the neutral swatch, for the palette bands in Settings. */
 data class PaletteColors(val primary: Color, val secondary: Color, val tertiary: Color)
 
-/**
- * A palette is defined by its three accents and nothing else.
- *
- * Surfaces, containers and every "on" colour are derived from those, which is
- * what makes a new theme four hex values instead of forty — and why the six
- * shipped palettes stay consistent with each other instead of each drifting in
- * its own direction. The derivation follows the shape of Material's tonal
- * palette: pale containers in light mode, deep tinted surfaces in dark mode,
- * accents lifted for dark backgrounds.
- */
-private class PaletteSeed(
-    val primary: Color,
-    val secondary: Color,
-    val tertiary: Color,
-)
+private class PaletteSeed(val primary: Color)
+
+private val Cobalt = Color(0xFF2442D8)
+private val Petrol = Color(0xFF0F5C5C)
+private val Forest = Color(0xFF2F6D46)
+private val Oxide = Color(0xFFB23A2B)
+private val Plum = Color(0xFF7A3E6E)
+private val Ochre = Color(0xFF8A6A2F)
 
 private val Seeds: Map<ColorTheme, PaletteSeed> = mapOf(
-    ColorTheme.OCEAN to PaletteSeed(
-        primary = Color(0xFF0B5FCB),
-        secondary = Color(0xFF48607A),
-        tertiary = Color(0xFF00786F),
-    ),
-    ColorTheme.FOREST to PaletteSeed(
-        primary = Color(0xFF2F6D46),
-        secondary = Color(0xFF4E6252),
-        tertiary = Color(0xFF7C5800),
-    ),
-    ColorTheme.SUNSET to PaletteSeed(
-        primary = Color(0xFFC3490F),
-        secondary = Color(0xFF7B5647),
-        tertiary = Color(0xFFA8317C),
-    ),
-    ColorTheme.BERRY to PaletteSeed(
-        primary = Color(0xFFAE2A6C),
-        secondary = Color(0xFF6B5570),
-        tertiary = Color(0xFF4B57B8),
-    ),
-    ColorTheme.SAND to PaletteSeed(
-        primary = Color(0xFF8A5B12),
-        secondary = Color(0xFF6E5D45),
-        tertiary = Color(0xFF2F6A5B),
-    ),
+    ColorTheme.DEFAULT to PaletteSeed(Cobalt),
+    ColorTheme.OCEAN to PaletteSeed(Petrol),
+    ColorTheme.FOREST to PaletteSeed(Forest),
+    ColorTheme.SUNSET to PaletteSeed(Oxide),
+    ColorTheme.BERRY to PaletteSeed(Plum),
+    ColorTheme.SAND to PaletteSeed(Ochre),
 )
 
-private val InkLight = Color(0xFF191A22)
-private val MutedLight = Color(0xFF474751)
-private val InkDark = Color(0xFFE4E1EA)
-private val MutedDark = Color(0xFFC6C4D0)
-private val DarkSurface = Color(0xFF121118)
+// The neutral ramp never moves with the accent. That is what makes six palettes
+// feel like one product instead of six themes.
+private val StoneCanvas = Color(0xFFEDECE7)
+private val StoneRaised = Color(0xFFFAF9F5)
+private val StoneLow = Color(0xFFF4F2ED)
+private val StoneHigh = Color(0xFFE7E5DE)
+private val StoneHighest = Color(0xFFE2E0D9)
+private val Ink = Color(0xFF141517)
+private val Muted = Color(0xFF5D6167)
+private val Rule = Color(0xFFD4D2CA)
+
+private val Graphite = Color(0xFF0F1112)
+private val GraphiteLowest = Color(0xFF0B0D0E)
+private val GraphiteLow = Color(0xFF141719)
+private val GraphiteHigh = Color(0xFF1E2225)
+private val GraphiteHighest = Color(0xFF262B2F)
+private val Chalk = Color(0xFFE9E7E1)
+private val DarkMuted = Color(0xFF9A9EA3)
+private val DarkRule = Color(0xFF2A2E31)
+
+private val NeutralSecondary = Color(0xFF5D6167)
+private val NeutralSecondaryDark = Color(0xFF9A9EA3)
+private val WarmTertiary = Color(0xFF8A6A2F)
+private val WarmTertiaryDark = Color(0xFFC5A05B)
 
 private val cache = mutableMapOf<Pair<ColorTheme, Boolean>, ColorScheme>()
 
 /**
- * The scheme for a palette, or null for the two entries that are not palettes —
- * the app's own brand colours and the wallpaper-derived ones.
+ * The scheme for a palette, or null for wallpaper colours, which the platform
+ * derives and [FileFlowTheme] then re-brands with the same neutral ramp.
  */
 fun paletteScheme(theme: ColorTheme, dark: Boolean): ColorScheme? {
     val seed = Seeds[theme] ?: return null
@@ -73,9 +66,9 @@ fun paletteScheme(theme: ColorTheme, dark: Boolean): ColorScheme? {
     }
 }
 
-/** The swatch colours for Settings, or null when the answer is the live scheme. */
+/** The three bands Settings draws for a palette. */
 fun paletteColors(theme: ColorTheme): PaletteColors? = Seeds[theme]?.let {
-    PaletteColors(it.primary, it.secondary, it.tertiary)
+    PaletteColors(it.primary, Color(0xFF5D6167), Ink)
 }
 
 private fun blend(from: Color, to: Color, amount: Float): Color = Color(
@@ -84,98 +77,130 @@ private fun blend(from: Color, to: Color, amount: Float): Color = Color(
     blue = from.blue + (to.blue - from.blue) * amount,
 )
 
-/**
- * What sits on top of a filled accent: dark ink or white, whichever actually
- * reads.
- *
- * The line is at luminance 0.179 rather than the visually appealing 0.5,
- * because 0.179 is where the two become equally legible. A rule of "dark text
- * only above mid-grey" leaves the whole band below it with white text — a
- * colour at luminance 0.3 gets white at about 3:1 contrast, where dark ink
- * would be 7:1 — which is exactly the band a palette's secondary and tertiary
- * accents tend to land in.
- */
 private fun contentOn(color: Color): Color =
-    if (color.luminance() > 0.179f) InkLight else Color.White
+    if (color.luminance() > 0.179f) Ink else Color.White
 
-private fun lightScheme(seed: PaletteSeed): ColorScheme {
-    val surface = blend(Color.White, seed.primary, 0.035f)
-    return lightColorScheme(
-        primary = seed.primary,
-        onPrimary = contentOn(seed.primary),
-        primaryContainer = blend(Color.White, seed.primary, 0.17f),
-        onPrimaryContainer = blend(seed.primary, Color.Black, 0.72f),
-        secondary = seed.secondary,
-        onSecondary = contentOn(seed.secondary),
-        secondaryContainer = blend(Color.White, seed.secondary, 0.18f),
-        onSecondaryContainer = blend(seed.secondary, Color.Black, 0.7f),
-        tertiary = seed.tertiary,
-        onTertiary = contentOn(seed.tertiary),
-        tertiaryContainer = blend(Color.White, seed.tertiary, 0.18f),
-        onTertiaryContainer = blend(seed.tertiary, Color.Black, 0.7f),
-        background = surface,
-        onBackground = InkLight,
-        surface = surface,
-        onSurface = InkLight,
-        surfaceVariant = blend(Color.White, seed.primary, 0.13f),
-        onSurfaceVariant = MutedLight,
-        surfaceContainerLowest = Color.White,
-        surfaceContainerLow = blend(Color.White, seed.primary, 0.055f),
-        surfaceContainer = blend(Color.White, seed.primary, 0.085f),
-        surfaceContainerHigh = blend(Color.White, seed.primary, 0.115f),
-        surfaceContainerHighest = blend(Color.White, seed.primary, 0.15f),
-        outline = Color(0xFF767680),
-        outlineVariant = blend(Color.White, seed.primary, 0.26f),
-        inverseSurface = Color(0xFF2E2F38),
-        inverseOnSurface = Color(0xFFF2F0F7),
-        inversePrimary = blend(seed.primary, Color.White, 0.55f),
-        surfaceTint = seed.primary,
-        scrim = Color.Black,
-        error = ErrorLight,
-        onError = OnErrorLight,
-        errorContainer = ErrorContainerLight,
-        onErrorContainer = OnErrorContainerLight,
-    )
-}
+private fun lightScheme(seed: PaletteSeed): ColorScheme = lightColorScheme(
+    primary = seed.primary,
+    onPrimary = contentOn(seed.primary),
+    primaryContainer = blend(StoneRaised, seed.primary, 0.14f),
+    onPrimaryContainer = blend(seed.primary, Color.Black, 0.62f),
+    secondary = NeutralSecondary,
+    onSecondary = Color.White,
+    secondaryContainer = StoneHighest,
+    onSecondaryContainer = Ink,
+    tertiary = WarmTertiary,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF0E4C9),
+    onTertiaryContainer = Color(0xFF2B210C),
+    background = StoneCanvas,
+    onBackground = Ink,
+    surface = StoneCanvas,
+    onSurface = Ink,
+    surfaceVariant = StoneHighest,
+    onSurfaceVariant = Muted,
+    surfaceContainerLowest = StoneRaised,
+    surfaceContainerLow = StoneLow,
+    surfaceContainer = StoneCanvas,
+    surfaceContainerHigh = StoneHigh,
+    surfaceContainerHighest = StoneHighest,
+    outline = Color(0xFF767A80),
+    outlineVariant = Rule,
+    inverseSurface = Graphite,
+    inverseOnSurface = Chalk,
+    inversePrimary = blend(seed.primary, Color.White, 0.55f),
+    surfaceTint = seed.primary,
+    scrim = Color.Black,
+    error = ErrorLight,
+    onError = OnErrorLight,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight,
+)
 
-private fun darkScheme(seed: PaletteSeed): ColorScheme {
-    val primary = blend(seed.primary, Color.White, 0.55f)
-    val secondary = blend(seed.secondary, Color.White, 0.55f)
-    val tertiary = blend(seed.tertiary, Color.White, 0.55f)
-    return darkColorScheme(
-        primary = primary,
-        onPrimary = blend(seed.primary, Color.Black, 0.75f),
-        primaryContainer = blend(DarkSurface, seed.primary, 0.34f),
-        onPrimaryContainer = blend(seed.primary, Color.White, 0.7f),
-        secondary = secondary,
-        onSecondary = blend(seed.secondary, Color.Black, 0.72f),
-        secondaryContainer = blend(DarkSurface, seed.secondary, 0.36f),
-        onSecondaryContainer = blend(seed.secondary, Color.White, 0.7f),
-        tertiary = tertiary,
-        onTertiary = blend(seed.tertiary, Color.Black, 0.72f),
-        tertiaryContainer = blend(DarkSurface, seed.tertiary, 0.36f),
-        onTertiaryContainer = blend(seed.tertiary, Color.White, 0.7f),
-        background = DarkSurface,
-        onBackground = InkDark,
-        surface = DarkSurface,
-        onSurface = InkDark,
-        surfaceVariant = blend(DarkSurface, seed.primary, 0.22f),
-        onSurfaceVariant = MutedDark,
-        surfaceContainerLowest = Color(0xFF0C0B11),
-        surfaceContainerLow = blend(DarkSurface, seed.primary, 0.04f),
-        surfaceContainer = blend(DarkSurface, seed.primary, 0.08f),
-        surfaceContainerHigh = blend(DarkSurface, seed.primary, 0.13f),
-        surfaceContainerHighest = blend(DarkSurface, seed.primary, 0.18f),
-        outline = Color(0xFF908F9A),
-        outlineVariant = blend(DarkSurface, seed.primary, 0.26f),
-        inverseSurface = Color(0xFFE4E1EA),
-        inverseOnSurface = Color(0xFF2E2F38),
-        inversePrimary = seed.primary,
-        surfaceTint = primary,
-        scrim = Color.Black,
+private fun darkScheme(seed: PaletteSeed): ColorScheme = darkColorScheme(
+    primary = blend(seed.primary, Color.White, 0.55f),
+    onPrimary = blend(seed.primary, Color.Black, 0.78f),
+    primaryContainer = blend(Graphite, seed.primary, 0.30f),
+    onPrimaryContainer = blend(seed.primary, Color.White, 0.72f),
+    secondary = NeutralSecondaryDark,
+    onSecondary = Graphite,
+    secondaryContainer = GraphiteHighest,
+    onSecondaryContainer = Chalk,
+    tertiary = WarmTertiaryDark,
+    onTertiary = Color(0xFF2B210C),
+    tertiaryContainer = Color(0xFF3A2E12),
+    onTertiaryContainer = Color(0xFFF0DCA8),
+    background = Graphite,
+    onBackground = Chalk,
+    surface = Graphite,
+    onSurface = Chalk,
+    surfaceVariant = GraphiteHighest,
+    onSurfaceVariant = DarkMuted,
+    surfaceContainerLowest = GraphiteLowest,
+    surfaceContainerLow = GraphiteLow,
+    surfaceContainer = GraphiteHigh,
+    surfaceContainerHigh = GraphiteHighest,
+    surfaceContainerHighest = Color(0xFF2E3337),
+    outline = Color(0xFF8A9099),
+    outlineVariant = DarkRule,
+    inverseSurface = Chalk,
+    inverseOnSurface = Graphite,
+    inversePrimary = seed.primary,
+    surfaceTint = blend(seed.primary, Color.White, 0.55f),
+    scrim = Color.Black,
+    error = ErrorDark,
+    onError = OnErrorDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark,
+)
+
+/**
+ * Wallpaper colours keep their accent but adopt the app's neutral ramp, so a
+ * Material You phone still looks like FileFlow rather than like every other
+ * Android app.
+ */
+fun brandedDynamic(scheme: ColorScheme, dark: Boolean): ColorScheme = if (dark) {
+    scheme.copy(
+        background = Graphite,
+        onBackground = Chalk,
+        surface = Graphite,
+        onSurface = Chalk,
+        surfaceVariant = GraphiteHighest,
+        onSurfaceVariant = DarkMuted,
+        surfaceContainerLowest = GraphiteLowest,
+        surfaceContainerLow = GraphiteLow,
+        surfaceContainer = GraphiteHigh,
+        surfaceContainerHigh = GraphiteHighest,
+        surfaceContainerHighest = Color(0xFF2E3337),
+        outline = Color(0xFF8A9099),
+        outlineVariant = DarkRule,
+        inverseSurface = Chalk,
+        inverseOnSurface = Graphite,
         error = ErrorDark,
         onError = OnErrorDark,
         errorContainer = ErrorContainerDark,
         onErrorContainer = OnErrorContainerDark,
+    )
+} else {
+    scheme.copy(
+        background = StoneCanvas,
+        onBackground = Ink,
+        surface = StoneCanvas,
+        onSurface = Ink,
+        surfaceVariant = StoneHighest,
+        onSurfaceVariant = Muted,
+        surfaceContainerLowest = StoneRaised,
+        surfaceContainerLow = StoneLow,
+        surfaceContainer = StoneCanvas,
+        surfaceContainerHigh = StoneHigh,
+        surfaceContainerHighest = StoneHighest,
+        outline = Color(0xFF767A80),
+        outlineVariant = Rule,
+        inverseSurface = Graphite,
+        inverseOnSurface = Chalk,
+        error = ErrorLight,
+        onError = OnErrorLight,
+        errorContainer = ErrorContainerLight,
+        onErrorContainer = OnErrorContainerLight,
     )
 }

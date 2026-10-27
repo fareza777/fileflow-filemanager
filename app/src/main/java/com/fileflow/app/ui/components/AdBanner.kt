@@ -1,12 +1,24 @@
 package com.fileflow.app.ui.components
 
 import android.app.Activity
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.fileflow.app.BuildConfig
+import com.fileflow.app.R
+import com.fileflow.app.ui.theme.monoStyle
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -100,23 +112,45 @@ object AdsConsent {
  * The single banner slot. Placement belongs to the caller — this exists so no
  * screen ever talks to the ad SDK directly. It renders nothing until consent
  * allows a request.
+ *
+ * The creative is a white rectangle, so it is framed as a labelled sponsored
+ * strip instead of dropped raw onto the canvas.
  */
 @Composable
 fun AdBanner(modifier: Modifier = Modifier) {
     if (!AdsConsent.adsAllowed.value) return
-    Box(modifier = modifier.fillMaxWidth()) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth(),
-            factory = { context ->
-                AdView(context).apply {
-                    // The banner's own size, not a fixed height: AdMob serves a
-                    // 50dp banner on a phone and a 90dp one on a large screen,
-                    // and a hard-coded 52dp box cropped the taller one.
-                    setAdSize(AdSize.BANNER)
-                    adUnitId = BuildConfig.ADMOB_BANNER_UNIT_ID
-                    runCatching { loadAd(AdRequest.Builder().build()) }
-                }
-            },
+    Column(modifier = modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text(
+            text = stringResource(R.string.ad_label).uppercase(),
+            style = monoStyle(size = 11.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = 0.8.sp, lineHeight = 15.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp),
         )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(6.dp),
+                )
+                .padding(1.dp),
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth(),
+                factory = { context ->
+                    AdView(context).apply {
+                        // The banner's own size, not a fixed height: AdMob serves
+                        // a 50dp banner on a phone and a 90dp one on a large
+                        // screen, and a hard-coded 52dp box cropped the taller
+                        // one.
+                        setAdSize(AdSize.BANNER)
+                        adUnitId = BuildConfig.ADMOB_BANNER_UNIT_ID
+                        runCatching { loadAd(AdRequest.Builder().build()) }
+                    }
+                },
+            )
+        }
     }
 }

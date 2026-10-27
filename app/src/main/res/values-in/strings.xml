@@ -37,6 +37,11 @@
     <string name="home_analyzing">Menganalisis penyimpanan…</string>
     <string name="home_shortcuts">Lokasi favorit</string>
     <string name="home_used_label">terpakai</string>
+    <string name="home_metric_files">File</string>
+    <string name="home_metric_free">Bebas</string>
+    <string name="home_metric_volumes">Volume</string>
+    <string name="home_search_hint">Cari file, isi, atau foto</string>
+    <string name="ad_label">Iklan</string>
     <string name="home_scan_now">Analisis penyimpananku</string>
     <string name="home_scan_action">Pindai</string>
     <string name="action_remove_shortcut">Hapus dari favorit</string>

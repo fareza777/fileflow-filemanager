@@ -56,6 +56,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,8 +69,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,7 +96,9 @@ import com.fileflow.app.core.util.Formatters
 import com.fileflow.app.core.vision.PhotoHit
 import com.fileflow.app.core.vision.PhotoIndexer
 import com.fileflow.app.ui.components.EmptyState
+import com.fileflow.app.ui.components.FilterTab
 import com.fileflow.app.ui.components.SearchField
+import com.fileflow.app.ui.theme.monoStyle
 import com.fileflow.app.ui.util.UiMessage
 import com.fileflow.app.ui.util.showMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -554,12 +559,15 @@ fun PhotoSearchScreen(
                         }
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
             )
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SearchField(
                 value = state.query,
@@ -576,7 +584,7 @@ fun PhotoSearchScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 listOf(
                     R.string.photo_example_kerja to Icons.Filled.Groups,
@@ -586,18 +594,18 @@ fun PhotoSearchScreen(
                     R.string.photo_example_pets to Icons.Filled.Pets,
                 ).forEach { (label, icon) ->
                     val text = stringResource(label)
-                    FilterChip(
-                        selected = state.query.equals(text, ignoreCase = true),
+                    SuggestionLink(
+                        text = text,
+                        icon = icon,
+                        active = state.query.equals(text, ignoreCase = true),
                         onClick = { viewModel.setQuery(text) },
-                        label = { Text(text, maxLines = 1) },
-                        leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
                     )
                 }
             }
             if (!state.showingRecent) {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     listOf(
                         "all" to R.string.photo_filter_all,
@@ -605,21 +613,30 @@ fun PhotoSearchScreen(
                         "theme" to R.string.photo_section_theme,
                         "text" to R.string.photo_section_text,
                     ).forEach { (key, label) ->
-                        FilterChip(selected = filter == key, onClick = { filter = key },
-                            label = { Text(stringResource(label)) })
+                        FilterTab(
+                            label = stringResource(label),
+                            selected = filter == key,
+                            onClick = { filter = key },
+                        )
                     }
                 }
             }
-            if (state.searching) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (state.searching) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+            }
 
             // Status, setup and results share one scroll surface. Large fonts,
             // a keyboard or a model error must never squeeze the gallery out.
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 150.dp),
+                columns = GridCells.Adaptive(minSize = 100.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 if (state.showingRecent) {
                     item(key = "intro", span = { GridItemSpan(maxLineSpan) }) {
@@ -638,7 +655,7 @@ fun PhotoSearchScreen(
                             Text(
                                 if (state.knownTotal > state.indexed) stringResource(R.string.photo_search_indexed_of, state.indexed, state.knownTotal)
                                 else stringResource(R.string.photo_search_indexed, state.indexed),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = monoStyle(size = 13.sp, weight = FontWeight.Medium, lineHeight = 17.sp),
                             )
                             Text(
                                 if (state.modelReady) stringResource(R.string.photo_meaning_coverage, state.embedded, maxOf(state.indexed, state.knownTotal))
@@ -673,16 +690,28 @@ fun PhotoSearchScreen(
                             title = stringResource(R.string.photo_search_no_index),
                             body = stringResource(R.string.photo_search_no_index_hint),
                             action = {
-                                Button(onClick = viewModel::buildIndex) { Text(stringResource(R.string.photo_index_build)) }
+                                Button(
+                                    onClick = viewModel::buildIndex,
+                                    shape = RoundedCornerShape(6.dp),
+                                ) { Text(stringResource(R.string.photo_index_build)) }
                             },
                         )
                     }
-                } else if (!state.searching || state.results.isNotEmpty()) {
+                } else if ((!state.indexing && !state.embedding) || state.results.isNotEmpty()) {
                     item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
                         Text(
-                            if (state.showingRecent) stringResource(R.string.photo_section_recent)
-                            else stringResource(R.string.photo_search_found, state.foundCount),
-                            style = MaterialTheme.typography.titleMedium,
+                            text = if (state.showingRecent) {
+                                stringResource(R.string.photo_section_recent)
+                            } else {
+                                stringResource(R.string.photo_search_found, state.foundCount)
+                            }.uppercase(),
+                            style = monoStyle(
+                                size = 13.sp,
+                                weight = FontWeight.Medium,
+                                letterSpacing = 0.9.sp,
+                                lineHeight = 17.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     val visibleExact = if (state.showingRecent || filter == "all" || filter == "text") exact else emptyList()
@@ -758,6 +787,36 @@ fun PhotoSearchScreen(
  * vectors, because vectors from a model that is no longer here mean nothing.
  */
 @Composable
+private fun SuggestionLink(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = text,
+            style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.3.sp, lineHeight = 16.sp),
+            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun ModelCard(
     state: PhotoSearchState,
     onDownload: () -> Unit,
@@ -772,12 +831,12 @@ private fun ModelCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(
                 1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(16.dp),
+                RoundedCornerShape(6.dp),
             )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -802,7 +861,7 @@ private fun ModelCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onDelete() }, shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = { onDelete() }, shape = RoundedCornerShape(6.dp)) {
                     Text(stringResource(R.string.photo_model_delete))
                 }
             }
@@ -834,7 +893,7 @@ private fun ModelCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onStop, shape = RoundedCornerShape(12.dp)) {
+            OutlinedButton(onClick = onStop, shape = RoundedCornerShape(6.dp)) {
                 Text(stringResource(R.string.photo_model_stop))
             }
         } else if (loading) {
@@ -863,10 +922,10 @@ private fun ModelCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onRetry, shape = RoundedCornerShape(14.dp)) {
+                Button(onClick = onRetry, shape = RoundedCornerShape(6.dp)) {
                     Text(stringResource(R.string.photo_model_retry))
                 }
-                OutlinedButton(onClick = onDelete, shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = onDelete, shape = RoundedCornerShape(6.dp)) {
                     Text(stringResource(R.string.photo_model_delete))
                 }
             }
@@ -887,7 +946,7 @@ private fun ModelCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Button(onClick = onDownload, shape = RoundedCornerShape(14.dp)) {
+            Button(onClick = onDownload, shape = RoundedCornerShape(6.dp)) {
                 Text(stringResource(R.string.photo_model_download, state.modelTotalMb))
             }
         }
@@ -899,12 +958,12 @@ private fun ProgressCard(state: PhotoSearchState, onStop: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(
                 1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(16.dp),
+                RoundedCornerShape(6.dp),
             )
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -940,7 +999,7 @@ private fun ProgressCard(state: PhotoSearchState, onStop: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = onStop, shape = RoundedCornerShape(12.dp)) {
+            OutlinedButton(onClick = onStop, shape = RoundedCornerShape(6.dp)) {
                 Text(stringResource(R.string.op_cancel))
             }
         }
@@ -959,24 +1018,28 @@ private fun PhotoCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .clip(RoundedCornerShape(3.dp))
             .clickable(onClick = onClick),
     ) {
-        AsyncImage(
-            model = File(path),
-            contentDescription = name,
-            contentScale = ContentScale.Crop,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
-        )
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            AsyncImage(
+                model = File(path),
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(top = 4.dp, start = 1.dp, end = 1.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Text(
                 text = name,
@@ -987,19 +1050,18 @@ private fun PhotoCard(
             // Why this photo is here: the line of text that matched, the themes
             // it matched, or how close it is in meaning. A result that cannot
             // say why is a result the user has to open to believe.
-            if (note.isNotBlank()) {
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = noteColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                text = note.ifBlank { "\u00A0" },
+                style = monoStyle(size = 12.sp, lineHeight = 16.sp),
+                color = noteColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = Formatters.relative(modified),
-                style = MaterialTheme.typography.labelSmall,
+                style = monoStyle(size = 12.sp, lineHeight = 16.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
     }

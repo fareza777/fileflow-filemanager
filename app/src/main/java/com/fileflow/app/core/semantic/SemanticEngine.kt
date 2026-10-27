@@ -74,6 +74,7 @@ class SemanticEngine @Inject constructor(
      * failure with the accelerator in place closes it and reopens on the CPU,
      * and this flag stops the second attempt from trying the accelerator again.
      */
+    @Volatile
     private var cpuOnly = false
 
     /**
@@ -172,7 +173,7 @@ class SemanticEngine @Inject constructor(
         limit: Int = 500,
         onProgress: (done: Int, total: Int, name: String) -> Unit = { _, _, _ -> },
     ): Int = withContext(Dispatchers.IO) {
-        val (encoder, _) = load() ?: return@withContext 0
+        var encoder = load()?.first ?: return@withContext 0
 
         val known = vectors.embeddedPaths().toHashSet()
         val photos = vectors.indexedPhotos()
@@ -187,8 +188,18 @@ class SemanticEngine @Inject constructor(
             currentCoroutineContext().ensureActive()
             onProgress(done, photos.size, photo.path.substringAfterLast('/'))
 
+            // The encoder can be replaced while this pass runs: the NNAPI
+            // fallback, a retry, or the user deleting the model. Reloading here
+            // keeps the pass on a live interpreter instead of feeding a closed
+            // one for the rest of the batch.
+            if (encoder.isClosed) {
+                encoder = load()?.first ?: return@withContext done
+            }
+
             val vector = encoder.embedImage(File(photo.path))
-            if (vector != null) {
+            if (vector == null && encoder.isClosed) {
+                encoder = load()?.first ?: return@withContext done
+            } else if (vector != null) {
                 batch += PhotoVectorEntity(
                     path = photo.path,
                     name = photo.path.substringAfterLast('/'),
@@ -254,6 +265,13 @@ class SemanticEngine @Inject constructor(
                 val embeddings = prompts.mapNotNull { prompt ->
                     encoder.embedText(tokens.encode(prompt))
                 }
+                // The engine may have swapped this encoder mid-query. Retrying
+                // reloads the replacement; averaging a half-finished prompt
+                // ensemble would quietly return a worse answer instead.
+                if (encoder.isClosed) {
+                    Log.w(TAG, "the encoder was closed while embedding the query; retrying")
+                    return@repeat
+                }
                 // A text tower that answers every prompt with nothing looks
                 // exactly like a phrase the model has never met: an empty
                 // result, no error. Saying so is the difference between a
@@ -267,7 +285,14 @@ class SemanticEngine @Inject constructor(
 
                 val queryVector = averageNormalised(embeddings) ?: return@withContext emptyList()
                 val all = vectors.all()
-                val scored = scoreAll(queryVector, all)
+                // CLIP embeddings share one strong direction: the gallery mean
+                // sits fairly close to every photo, so the same busy images win
+                // unrelated queries. Centering on that mean turns "closest to
+                // everything" back into "closest to this". Raw scoring is kept
+                // for the log, because a correction that cannot be measured is
+                // just another guess.
+                val raw = scoreAll(queryVector, all)
+                val scored = scoreAllCentered(queryVector, all).ifEmpty { raw }
                 // Nothing comparable and nothing clearing the bar are two
                 // different faults that the old line reported identically as
                 // "aboveFloor=0". Saying which one it is is the whole point of
@@ -281,18 +306,21 @@ class SemanticEngine @Inject constructor(
                         "as [$seen]")
                     return@withContext emptyList()
                 }
-                val hits = scored.filter { it.score >= minimum }.take(limit)
-                // The floor under a result is a guess, and a guess nobody
-                // measures eventually becomes a ceiling nobody can see past.
-                // rawTop is the best score *before* the floor, so a bar set
-                // above every real score shows up as a number instead of
-                // looking like a library with nothing to offer.
                 val best = scored.first()
+                // Three guards, because one fixed floor cannot serve every
+                // query. The absolute minimum rejects a library with nothing to
+                // offer; the margin and the ratio below the best reject the
+                // long tail when the winner is clear. A single floor at 0.15
+                // let unrelated photos into every result set.
+                val floor = maxOf(minimum, best.score * RELATIVE_RATIO, best.score - RELATIVE_MARGIN)
+                val hits = scored.filter { it.score >= floor }.take(limit)
                 Log.i(TAG, "search '$needle': prompts=${prompts.size} embedded=${embeddings.size} " +
                     "dim=${queryVector.size} stored=${all.size} rows=${scored.size} " +
-                    "rawTop=${best.score} aboveFloor=${hits.size} " +
-                    "top=${hits.firstOrNull()?.score ?: Float.NaN} floor=$minimum " +
-                    "best='${best.name}'")
+                    "rawTop=${raw.firstOrNull()?.score ?: Float.NaN} " +
+                    "rawBest='${raw.firstOrNull()?.name}' " +
+                    "centeredTop=${scored.first().score} centeredBest='${scored.first().name}' " +
+                    "aboveFloor=${hits.size} floor=$floor " +
+                    "top5=${scored.take(5).joinToString { "${it.name}=${"%.3f".format(it.score)}" }}")
                 return@withContext hits
             }
             emptyList()
@@ -323,26 +351,90 @@ class SemanticEngine @Inject constructor(
         .sortedByDescending { it.score }
         .toList()
 
+    /**
+     * The same ranking, after removing the direction every vector shares.
+     *
+     * CLIP's image and text towers both put a large common component into every
+     * embedding. In a small gallery that makes a handful of "hub" photos — busy
+     * night scenes, screenshots — near neighbours of every query, food and
+     * receipts included. Subtracting the gallery mean from both sides is the
+     * standard fix: what is left is the part that actually differs between
+     * photos, which is what a query should rank.
+     */
+    private fun scoreAllCentered(
+        queryVector: FloatArray,
+        all: List<PhotoVectorEntity>,
+    ): List<SemanticHit> {
+        val rows = all.filter { it.model == modelId && it.dimension == queryVector.size }
+        if (rows.isEmpty()) return emptyList()
+
+        val mean = FloatArray(queryVector.size)
+        rows.forEach { row -> addInto(mean, unpack(row.vector, row.dimension)) }
+        for (index in mean.indices) mean[index] /= rows.size
+
+        val query = unit(subtract(queryVector, mean))
+        // One reusable buffer: the centered copy of every stored vector is a
+        // temporary, and allocating eight thousand of them per keystroke is how
+        // a search makes the whole screen stutter.
+        val centered = FloatArray(queryVector.size)
+        return rows
+            .map { row ->
+                val vector = unpack(row.vector, row.dimension)
+                var sum = 0f
+                for (index in centered.indices) {
+                    val value = vector[index] - mean[index]
+                    centered[index] = value
+                    sum += value * value
+                }
+                val length = sqrt(sum)
+                var score = 0f
+                if (length > 1e-6f) {
+                    for (index in centered.indices) score += query[index] * (centered[index] / length)
+                }
+                SemanticHit(
+                    path = row.path,
+                    name = row.name,
+                    modified = row.modified,
+                    score = score,
+                )
+            }
+            .sortedByDescending { it.score }
+    }
+
+    private fun addInto(target: FloatArray, vector: FloatArray) {
+        for (index in target.indices) target[index] += vector[index]
+    }
+
+    private fun subtract(vector: FloatArray, mean: FloatArray): FloatArray =
+        FloatArray(vector.size) { index -> vector[index] - mean[index] }
+
+    private fun unit(vector: FloatArray): FloatArray {
+        var sum = 0f
+        vector.forEach { sum += it * it }
+        val length = sqrt(sum)
+        if (length <= 1e-6f) return vector
+        return FloatArray(vector.size) { index -> vector[index] / length }
+    }
+
     /** True when the query has a hand-written prompt rather than a raw passthrough. */
     fun isCurated(query: String): Boolean = ClipPrompts.isCurated(query)
 
     suspend fun clear() = withContext(Dispatchers.IO) { vectors.clear() }
 
-    fun close() {
-        runCatching { model?.close() }
+    /**
+     * Closes the model and waits for any inference in flight.
+     *
+     * Calling `close()` straight on the encoder is not enough: a run on another
+     * coroutine is holding the native interpreter, and freeing it underneath
+     * that run is the SIGSEGV this screen used to hit. Taking the engine lock
+     * also stops a concurrent [load] from publishing an encoder that is
+     * already closed.
+     */
+    suspend fun close() = lock.withLock {
+        val current = model
         model = null
         tokenizer = null
-    }
-
-    /**
-     * Drops the open model so the next call opens it again.
-     *
-     * The tokenizer is kept: the accelerator is the suspect here, and the
-     * vocabulary is a megabyte of text that was parsed without complaint.
-     */
-    private fun reopen() {
-        runCatching { model?.close() }
-        model = null
+        current?.close()
     }
 
     /**
@@ -365,11 +457,19 @@ class SemanticEngine @Inject constructor(
      * already been tried — in which case the failure is the model's, not the
      * accelerator's, and another attempt would only repeat it.
      */
-    private fun reopenOnCpu(encoder: ClipEncoder): Boolean {
+    private suspend fun reopenOnCpu(encoder: ClipEncoder): Boolean {
         if (!encoder.usesDelegate || cpuOnly) return false
         Log.w(TAG, "the accelerator refused to run the model; reopening on the CPU")
         cpuOnly = true
-        reopen()
+        lock.withLock {
+            // Close only the encoder this failure came from. Another coroutine
+            // may already have replaced it with the CPU one; closing that would
+            // throw away the good model and reintroduce the same race.
+            if (model === encoder) {
+                model = null
+                encoder.close()
+            }
+        }
         return true
     }
 
@@ -418,7 +518,21 @@ class SemanticEngine @Inject constructor(
          * a wrong-but-labelled result the user can dismiss is better than a
          * correct one hidden by an arbitrary line.
          */
-        const val MINIMUM_SCORE = 0.15f
+        const val MINIMUM_SCORE = 0.12f
+
+        /**
+         * How far below the best hit a result may sit and still count.
+         *
+         * CLIP scores are relative: MobileCLIP2-S2 tops out around 0.18–0.20
+         * for a clear scene on this gallery, well under the 0.3 a larger model
+         * would produce. A single absolute floor either lets unrelated photos
+         * through or hides the whole result set, so the tail is trimmed
+         * relative to the winner instead.
+         */
+        const val RELATIVE_MARGIN = 0.05f
+
+        /** A result must also stay within this fraction of the best score. */
+        const val RELATIVE_RATIO = 0.85f
 
         /**
          * Matches `"token": 1234` in CLIP's `vocab.json`, including the escaped

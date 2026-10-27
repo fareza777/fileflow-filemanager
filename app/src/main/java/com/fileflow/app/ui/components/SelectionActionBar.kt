@@ -21,10 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fileflow.app.ui.theme.LocalDockColors
+import com.fileflow.app.ui.theme.monoStyle
 
 data class SelectionAction(
     val icon: ImageVector,
@@ -49,15 +53,14 @@ fun SelectionActionBar(
     actions: List<SelectionAction>,
     modifier: Modifier = Modifier,
 ) {
+    val dock = LocalDockColors.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        color = dock.background,
+        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
     ) {
         Column {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-            )
+            HorizontalDivider(color = dock.rule)
             if (actions.size <= 2) {
                 // One or two verbs do not need a shelf of their own. Stacking a
                 // caption over a centred tile left most of a tall bar empty and
@@ -94,19 +97,21 @@ fun SelectionActionBar(
 
 @Composable
 private fun Caption(title: String, subtitle: String?, modifier: Modifier = Modifier) {
+    val dock = LocalDockColors.current
     Column(modifier = modifier) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
+            color = dock.content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         if (subtitle != null) {
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = monoStyle(size = 13.sp, lineHeight = 17.sp),
+                color = dock.muted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -116,45 +121,28 @@ private fun Caption(title: String, subtitle: String?, modifier: Modifier = Modif
 
 @Composable
 private fun ActionTile(action: SelectionAction, compact: Boolean = false) {
-    val tint = if (action.destructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val dock = LocalDockColors.current
+    val tint = if (action.destructive) Color(0xFFE0715F) else dock.content
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(6.dp))
             .clickable(onClick = action.onClick)
             .padding(
-                horizontal = if (compact) 10.dp else 14.dp,
-                vertical = if (compact) 4.dp else 8.dp,
+                horizontal = if (compact) 9.dp else 12.dp,
+                vertical = if (compact) 5.dp else 8.dp,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(if (compact) 34.dp else 38.dp)
-                .clip(RoundedCornerShape(if (compact) 12.dp else 13.dp))
-                .background(
-                    if (action.destructive) {
-                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
-                    } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    }
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = action.icon,
-                contentDescription = null,
-                tint = if (action.destructive) tint else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(if (compact) 18.dp else 19.dp),
-            )
-        }
+        Icon(
+            imageVector = action.icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(if (compact) 18.dp else 19.dp),
+        )
         Text(
             text = action.label,
-            style = MaterialTheme.typography.labelSmall,
+            style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.4.sp, lineHeight = 16.sp),
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -16,18 +16,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val FONT_ASSET = "fonts/plus_jakarta_sans.ttf"
+private const val SANS_ASSET = "fonts/archivo.ttf"
+private const val MONO_REGULAR_ASSET = "fonts/ibm_plex_mono_regular.ttf"
+private const val MONO_MEDIUM_ASSET = "fonts/ibm_plex_mono_medium.ttf"
 
 /**
- * Loads the bundled typeface off the main thread.
+ * Loads the two bundled families off the main thread.
  *
- * Building a font family opens the asset and reads a variable font's tables.
- * Doing that inside composition cost roughly five seconds of blocked frames on
- * a cold start — the very first thing the user would see. It starts as the
- * system family and swaps once, in the background.
- *
- * The font is optional by design: a build without the asset simply keeps the
- * platform typeface rather than failing.
+ * Archivo is a variable font, so one asset covers four weights; IBM Plex Mono
+ * is two static files. Building a family opens the asset and reads its tables,
+ * which used to cost seconds of blocked frames on a cold start. Both families
+ * start as the platform defaults and swap once, together, in the background.
  */
 @Singleton
 class TypefaceProvider @Inject constructor(
@@ -35,11 +34,11 @@ class TypefaceProvider @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
 ) {
 
-    // Explicit type: FontFamily.Default is a SystemFontFamily, and inferring
-    // from it would pin the state to that subtype.
-    private val state = mutableStateOf<FontFamily>(FontFamily.Default)
+    private val sansState = mutableStateOf<FontFamily>(FontFamily.Default)
+    private val monoState = mutableStateOf<FontFamily>(FontFamily.Monospace)
 
-    val family: State<FontFamily> get() = state
+    val family: State<FontFamily> get() = sansState
+    val monoFamily: State<FontFamily> get() = monoState
 
     private var started = false
 
@@ -47,47 +46,44 @@ class TypefaceProvider @Inject constructor(
         if (started) return
         started = true
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) { buildFamily() }
-            // Only swap when there is something to swap to, so a missing asset
-            // does not trigger a pointless recomposition.
-            if (loaded != FontFamily.Default) state.value = loaded
+            val sans = withContext(Dispatchers.IO) { buildSans() }
+            val mono = withContext(Dispatchers.IO) { buildMono() }
+            if (sans != FontFamily.Default) sansState.value = sans
+            if (mono != FontFamily.Monospace) monoState.value = mono
         }
     }
 
-    private fun buildFamily(): FontFamily {
-        val available = runCatching {
-            context.assets.open(FONT_ASSET).close()
-            true
-        }.getOrDefault(false)
-        if (!available) return FontFamily.Default
+    private fun buildSans(): FontFamily {
+        if (!exists(SANS_ASSET)) return FontFamily.Default
+        return runCatching {
+            fun weight(value: Int) = Font(
+                path = SANS_ASSET,
+                assetManager = context.assets,
+                weight = FontWeight(value),
+                variationSettings = FontVariation.Settings(FontVariation.weight(value)),
+            )
+            FontFamily(weight(400), weight(500), weight(600), weight(700))
+        }.getOrDefault(FontFamily.Default)
+    }
 
+    private fun buildMono(): FontFamily {
+        if (!exists(MONO_REGULAR_ASSET) || !exists(MONO_MEDIUM_ASSET)) return FontFamily.Monospace
         return runCatching {
             FontFamily(
                 Font(
-                    path = FONT_ASSET,
+                    path = MONO_REGULAR_ASSET,
                     assetManager = context.assets,
                     weight = FontWeight.Normal,
-                    variationSettings = FontVariation.Settings(FontVariation.weight(400)),
                 ),
                 Font(
-                    path = FONT_ASSET,
+                    path = MONO_MEDIUM_ASSET,
                     assetManager = context.assets,
                     weight = FontWeight.Medium,
-                    variationSettings = FontVariation.Settings(FontVariation.weight(500)),
-                ),
-                Font(
-                    path = FONT_ASSET,
-                    assetManager = context.assets,
-                    weight = FontWeight.SemiBold,
-                    variationSettings = FontVariation.Settings(FontVariation.weight(600)),
-                ),
-                Font(
-                    path = FONT_ASSET,
-                    assetManager = context.assets,
-                    weight = FontWeight.Bold,
-                    variationSettings = FontVariation.Settings(FontVariation.weight(700)),
                 ),
             )
-        }.getOrDefault(FontFamily.Default)
+        }.getOrDefault(FontFamily.Monospace)
     }
+
+    private fun exists(asset: String): Boolean =
+        runCatching { context.assets.open(asset).close() }.isSuccess
 }

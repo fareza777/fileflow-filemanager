@@ -103,12 +103,28 @@ data class TowerInfo(
  */
 class ClipEncoder private constructor(
     private val interpreter: Interpreter,
+    private val delegate: NnApiDelegate?,
     val info: TowerInfo,
     /** True when this interpreter runs on the accelerator rather than the CPU. */
     val usesDelegate: Boolean = false,
 ) {
 
     private val lock = Any()
+
+    /**
+     * Set once the native interpreter has been freed.
+     *
+     * Closing used to race with inference: the NNAPI fallback closes the
+     * interpreter from one coroutine while another is still inside
+     * `Interpreter.run`, and TFLite answers that by segfaulting the whole
+     * process. Runs and [close] now share [lock], and this flag turns a run
+     * that arrives after the close into a null vector instead of a native
+     * crash.
+     */
+    @Volatile
+    private var closed = false
+
+    val isClosed: Boolean get() = closed
 
     /**
      * Why the last run failed, in the interpreter's own words.
@@ -136,6 +152,7 @@ class ClipEncoder private constructor(
 
     /** A photo, as a vector in the shared space, normalised to unit length. */
     fun embedImage(file: File): FloatArray? {
+        runFailure = null
         val bitmap = decode(file) ?: return null
         return try {
             val vector = runImage(imageInput(bitmap))
@@ -155,13 +172,28 @@ class ClipEncoder private constructor(
      * heard of.
      */
     fun embedText(tokens: IntArray): FloatArray? {
+        runFailure = null
         val spec = textSpec() ?: return null
         val vector = runText(tokensBuffer(spec, tokens))
         return vector?.let { normalise(it) }
     }
 
+    /**
+     * Frees the interpreter and its accelerator, waiting for any inference in
+     * flight. This is the only safe way to close: closing while a run is on
+     * another thread is the SIGSEGV this class used to hit when the engine
+     * swapped NNAPI for the CPU mid-search.
+     */
     fun close() {
-        runCatching { interpreter.close() }
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            runCatching { interpreter.close() }
+            // TFLite asks for delegates to be closed after their interpreter.
+            // Leaving it open leaks the accelerator's native arena on every
+            // reopen, and reopening is now part of the NNAPI fallback.
+            runCatching { delegate?.close() }
+        }
     }
 
     // ------------------------------------------------------------- internals
@@ -181,18 +213,20 @@ class ClipEncoder private constructor(
         if (!info.dual) {
             return guarded("image") {
                 val output = Array(1) { FloatArray(info.outputSize) }
-                synchronized(lock) { interpreter.run(image, output) }
-                output[0]
+                runLocked {
+                    interpreter.run(image, output)
+                    output[0]
+                }
             }
         }
         val text = blankTokens()
         val wanted = outputs.first
-        val buffers = outputBuffers()
         return guarded("image") {
-            synchronized(lock) {
+            runLocked {
+                val buffers = outputBuffers()
                 interpreter.runForMultipleInputsOutputs(arrayOf(image, text), buffers)
+                embedding(buffers, wanted)
             }
-            embedding(buffers, wanted)
         }
     }
 
@@ -200,19 +234,39 @@ class ClipEncoder private constructor(
         if (!info.dual) {
             return guarded("text") {
                 val output = Array(1) { FloatArray(info.outputSize) }
-                synchronized(lock) { interpreter.run(text, output) }
-                output[0]
+                runLocked {
+                    interpreter.run(text, output)
+                    output[0]
+                }
             }
         }
         val image = blankImage()
         val wanted = outputs.second
-        val buffers = outputBuffers()
         return guarded("text") {
-            synchronized(lock) {
+            runLocked {
+                val buffers = outputBuffers()
                 interpreter.runForMultipleInputsOutputs(arrayOf(image, text), buffers)
+                embedding(buffers, wanted)
             }
-            embedding(buffers, wanted)
         }
+    }
+
+    /**
+     * Runs [block] with the interpreter, waiting for any inference already in
+     * flight. [close] takes the same lock, so the native interpreter is never
+     * freed underneath a run — the crash that took the whole process down when
+     * the accelerator was swapped for the CPU mid-search.
+     *
+     * This also makes the read-back part of the critical section: tensor
+     * metadata and buffers belong to the interpreter, and a close between the
+     * run and the read is the same use-after-free in a quieter place.
+     */
+    private inline fun <T> runLocked(block: () -> T): T? = synchronized(lock) {
+        if (closed) {
+            runFailure = "encoder closed while a run was pending"
+            return null
+        }
+        block()
     }
 
     /**
@@ -244,9 +298,12 @@ class ClipEncoder private constructor(
      * apart.
      */
     private fun probeOutputs(): Pair<Int, Int> {
-        val candidates = (0 until interpreter.outputTensorCount).filter { index ->
-            val shape = interpreter.getOutputTensor(index).shape()
-            shape.size == 2 && shape[0] == 1 && shape[1] == info.outputSize
+        val candidates = synchronized(lock) {
+            if (closed) return 0 to 0
+            (0 until interpreter.outputTensorCount).filter { index ->
+                val shape = interpreter.getOutputTensor(index).shape()
+                shape.size == 2 && shape[0] == 1 && shape[1] == info.outputSize
+            }
         }
         if (candidates.size < 2) {
             val only = candidates.firstOrNull() ?: 0
@@ -284,15 +341,16 @@ class ClipEncoder private constructor(
     }
 
     private fun capture(image: ByteBuffer, text: ByteBuffer): Map<Int, FloatArray>? = runCatching {
-        val buffers = outputBuffers()
         synchronized(lock) {
+            if (closed) return@runCatching null
+            val buffers = outputBuffers()
             interpreter.runForMultipleInputsOutputs(arrayOf(image, text), buffers)
+            // Read back only the float outputs, so the probe compares vectors
+            // and never a raw buffer whose byte order is the caller's problem.
+            buffers.mapNotNull { (index, slot) ->
+                readFloats(index, slot)?.let { index to it }
+            }.toMap()
         }
-        // Read back only the float outputs, so the probe compares vectors and
-        // never a raw buffer whose byte order is the caller's problem.
-        buffers.mapNotNull { (index, slot) ->
-            readFloats(index, slot)?.let { index to it }
-        }.toMap()
     }.getOrNull()
 
     /** One float embedding, read back out of an [outputBuffers] slot. */
@@ -456,9 +514,15 @@ class ClipEncoder private constructor(
         fun open(file: File, threads: Int = 4, cpuOnly: Boolean = false): ClipEncoder? {
             if (!cpuOnly) {
                 val withDelegate = runCatching {
-                    val options = Interpreter.Options().setNumThreads(threads)
-                    runCatching { options.addDelegate(NnApiDelegate()) }
-                    build(Interpreter(file, options), usesDelegate = true)
+                    val accelerator = NnApiDelegate()
+                    try {
+                        val options = Interpreter.Options().setNumThreads(threads)
+                            .addDelegate(accelerator)
+                        build(Interpreter(file, options), usesDelegate = true, delegate = accelerator)
+                    } catch (error: Throwable) {
+                        runCatching { accelerator.close() }
+                        throw error
+                    }
                 }.getOrNull()
                 if (withDelegate != null) return withDelegate
             }
@@ -467,17 +531,23 @@ class ClipEncoder private constructor(
                 build(
                     Interpreter(file, Interpreter.Options().setNumThreads(threads)),
                     usesDelegate = false,
+                    delegate = null,
                 )
             }.getOrNull()
         }
 
-        private fun build(interpreter: Interpreter, usesDelegate: Boolean): ClipEncoder? {
+        private fun build(
+            interpreter: Interpreter,
+            usesDelegate: Boolean,
+            delegate: NnApiDelegate?,
+        ): ClipEncoder? {
             val info = inspect(interpreter)
             if (!info.usable) {
                 interpreter.close()
+                delegate?.close()
                 return null
             }
-            return ClipEncoder(interpreter, info, usesDelegate)
+            return ClipEncoder(interpreter, delegate, info, usesDelegate)
         }
 
         /** Reads the interpreter's own declaration of what it wants. */

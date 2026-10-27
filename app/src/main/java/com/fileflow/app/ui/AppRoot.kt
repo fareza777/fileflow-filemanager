@@ -2,6 +2,7 @@ package com.fileflow.app.ui
 
 import android.net.Uri
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,24 +19,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,9 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -103,6 +98,7 @@ import com.fileflow.app.ui.sync.SyncScreen
 import com.fileflow.app.ui.tools.ToolsScreen
 import com.fileflow.app.ui.transfer.TransferScreen
 import com.fileflow.app.ui.trash.TrashScreen
+import com.fileflow.app.ui.theme.LocalDockColors
 import com.fileflow.app.ui.viewer.ImageViewerScreen
 import com.fileflow.app.ui.viewer.TextFileScreen
 import com.fileflow.app.ui.util.FileIntents
@@ -114,14 +110,13 @@ import com.fileflow.app.ui.versions.VersionsScreen
 private enum class Tab(
     val route: String,
     val labelRes: Int,
-    val icon: ImageVector,
-    val outlineIcon: ImageVector,
+    val iconRes: Int,
 ) {
-    HOME("home", R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home),
-    FILES("files", R.string.nav_files, Icons.Filled.Folder, Icons.Outlined.Folder),
-    TOOLS("tools", R.string.nav_tools, Icons.Filled.Build, Icons.Outlined.Build),
-    RULES("rules", R.string.nav_rules, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
-    SETTINGS("settings", R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
+    HOME("home", R.string.nav_home, R.drawable.ic_nav_home),
+    FILES("files", R.string.nav_files, R.drawable.ic_nav_files),
+    TOOLS("tools", R.string.nav_tools, R.drawable.ic_nav_tools),
+    RULES("rules", R.string.nav_rules, R.drawable.ic_nav_rules),
+    SETTINGS("settings", R.string.nav_settings, R.drawable.ic_nav_settings),
 }
 
 private object Routes {
@@ -262,14 +257,11 @@ fun AppRoot(openTransferOnStart: Boolean = false) {
         bottomBar = {
             val showBar = currentRoute in Tab.entries.map { it.route }
             if (showBar) {
-                FloatingNavBar(
+                DockNavBar(
                     tabs = Tab.entries,
                     current = currentRoute,
                     onSelect = ::openTab,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 10.dp)
-                        .navigationBarsPadding(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
@@ -681,47 +673,42 @@ fun AppRoot(openTransferOnStart: Boolean = false) {
 }
 
 /**
- * The floating pill, drawn rather than assembled from [NavigationBar].
+ * A full-width dock, not a floating pill.
  *
- * With five items on a narrow screen the stock item's indicator left under a
- * dp of clearance inside the bar's own rounded end, which is what made the
- * first tab look like it was colliding with the card behind it. The pill keeps
- * its shape; every item now sits in its own well with room around it, and the
- * selected state animates instead of snapping.
+ * The dark bar anchors every tab screen and gives the app a piece of hardware
+ * to sit on. The selected tab is a 2dp cobalt rule above its icon; everything
+ * else stays quiet.
  */
 @Composable
-private fun FloatingNavBar(
+private fun DockNavBar(
     tabs: List<Tab>,
     current: String?,
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(26.dp)
+    val dock = LocalDockColors.current
     Surface(
-        modifier = modifier
-            .clip(shape)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                shape = shape,
-            ),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth(),
+        color = dock.background,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { tab ->
-                NavBarItem(
-                    tab = tab,
-                    selected = current == tab.route,
-                    onClick = { onSelect(tab) },
-                    modifier = Modifier.weight(1f),
-                )
+        Column {
+            HorizontalDivider(color = dock.rule)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { tab ->
+                    NavBarItem(
+                        tab = tab,
+                        selected = current == tab.route,
+                        onClick = { onSelect(tab) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -734,42 +721,40 @@ private fun NavBarItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val indicator by animateColorAsState(
-        targetValue = if (selected) scheme.secondaryContainer else Color.Transparent,
-        animationSpec = tween(180),
-        label = "nav-indicator",
-    )
-    val tint by animateColorAsState(
-        targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-        animationSpec = tween(180),
-        label = "nav-tint",
+    val dock = LocalDockColors.current
+    val tint = if (selected) dock.content else dock.muted
+    val lineProgress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(durationMillis = 190),
+        label = "dock-line",
     )
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
+            .clip(RoundedCornerShape(4.dp))
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(horizontal = 2.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(width = 52.dp, height = 28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(indicator),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Filled when active, outlined when not: the state is readable from
-            // the icon alone, which is what lets the label stay small.
-            Icon(
-                imageVector = if (selected) tab.icon else tab.outlineIcon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+                .width((18 * lineProgress).dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = lineProgress)),
+        )
+        // The mark is ours: a 1.7dp stroke set, tinted by state.
+        Icon(
+            painter = painterResource(tab.iconRes),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp),
+        )
         Text(
             text = stringResource(tab.labelRes),
             style = MaterialTheme.typography.labelSmall,

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,6 +88,7 @@ import com.fileflow.app.domain.transfer.TransferServerState
 import com.fileflow.app.service.TransferService
 import com.fileflow.app.ui.components.FolderPickerSheet
 import com.fileflow.app.ui.components.SectionCard
+import com.fileflow.app.ui.theme.monoStyle
 import com.fileflow.app.ui.components.SectionHeader
 import com.fileflow.app.ui.util.UiMessage
 import com.fileflow.app.ui.util.showMessage
@@ -318,12 +322,15 @@ fun TransferScreen(
                         )
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                ),
             )
         },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
@@ -355,7 +362,7 @@ fun TransferScreen(
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(6.dp),
                     ) {
                         Icon(
                             imageVector = if (server.running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
@@ -371,7 +378,7 @@ fun TransferScreen(
                     }
                     OutlinedButton(
                         onClick = { showPicker = true },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(6.dp),
                     ) {
                         Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -423,7 +430,10 @@ fun TransferScreen(
 
             item {
                 SectionHeader(stringResource(R.string.transfer_share_folder))
-                SectionCard {
+                SectionCard(
+                    flat = true,
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 10.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Filled.FolderOpen,
@@ -434,7 +444,7 @@ fun TransferScreen(
                         Spacer(Modifier.width(12.dp))
                         Text(
                             text = state.shareRoot,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = monoStyle(size = 13.sp, lineHeight = 17.sp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -445,7 +455,10 @@ fun TransferScreen(
 
             item {
                 SectionHeader(stringResource(R.string.transfer_activity))
-                SectionCard {
+                SectionCard(
+                    flat = true,
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             StatTile(
@@ -504,7 +517,10 @@ fun TransferScreen(
 
             item {
                 SectionHeader(stringResource(R.string.delta_title))
-                SectionCard {
+                SectionCard(
+                    flat = true,
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = stringResource(R.string.delta_note),
@@ -636,30 +652,46 @@ private fun StatusCard(
     onOpenPage: (() -> Unit)? = null,
 ) {
     val accent = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    SectionCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(8.dp)
                         .clip(CircleShape)
                         .background(if (running) accent else MaterialTheme.colorScheme.outline),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(9.dp))
                 Text(
                     text = stringResource(
                         if (running) R.string.transfer_running else R.string.transfer_stopped
                     ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
                 )
                 if (running) {
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = ":$port",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = monoStyle(size = 13.sp, weight = FontWeight.Medium, lineHeight = 17.sp),
                         color = accent,
                     )
+                }
+                Spacer(Modifier.weight(1f))
+                if (running && onOpenPage != null) {
+                    TextButton(
+                        onClick = onOpenPage,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.transfer_open_page),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
             Text(
@@ -671,16 +703,6 @@ private fun StatusCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (running && onOpenPage != null) {
-                // Handy while setting up, and the only way to check the page
-                // without a second device.
-                TextButton(
-                    onClick = onOpenPage,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                ) {
-                    Text(stringResource(R.string.transfer_open_page))
-                }
-            }
             error?.let {
                 Text(
                     text = stringResource(R.string.transfer_error, it),
@@ -689,6 +711,7 @@ private fun StatusCard(
                 )
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
 }
 
@@ -735,14 +758,14 @@ private fun QrCard(url: String) {
                     // White behind the symbol, always: the scanner needs the
                     // light modules to be light, and a dark theme would
                     // otherwise invert the code into an unscannable square.
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(Color.White)
                     .padding(QR_PADDING),
             )
         }
         Text(
             text = url,
-            style = MaterialTheme.typography.bodySmall,
+            style = monoStyle(size = 12.sp, lineHeight = 16.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
@@ -772,38 +795,37 @@ private fun AddressRow(
     url: String,
     onCopy: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onCopy),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
-    ) {
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onCopy)
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = labelForLink(address.link),
-                    style = MaterialTheme.typography.labelSmall,
+                    text = labelForLink(address.link).uppercase(),
+                    style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.7.sp, lineHeight = 16.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = url,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = monoStyle(size = 13.sp, lineHeight = 17.sp),
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
                 imageVector = Icons.Filled.ContentCopy,
                 contentDescription = stringResource(R.string.transfer_copy),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(17.dp),
             )
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
 }
 
@@ -815,25 +837,28 @@ private fun StatTile(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier.padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(text = value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = value,
+            style = monoStyle(size = 16.sp, weight = FontWeight.Medium, lineHeight = 20.sp),
             maxLines = 1,
         )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = label.uppercase(),
+                style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.7.sp, lineHeight = 16.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 

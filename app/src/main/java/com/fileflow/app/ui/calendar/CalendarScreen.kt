@@ -49,6 +49,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fileflow.app.ui.util.LocalUserSettings
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -91,6 +94,7 @@ import com.fileflow.app.ui.components.EmptyState
 import com.fileflow.app.ui.components.FileRow
 import com.fileflow.app.ui.components.FileThumb
 import com.fileflow.app.ui.components.FolderPickerSheet
+import com.fileflow.app.ui.theme.monoStyle
 import com.fileflow.app.ui.components.ProgressPanel
 import com.fileflow.app.ui.components.SelectionAction
 import com.fileflow.app.ui.components.SelectionActionBar
@@ -442,6 +446,9 @@ fun CalendarScreen(
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.cd_refresh))
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                ),
             )
         },
         bottomBar = {
@@ -573,10 +580,10 @@ fun CalendarScreen(
                     )
 
                     state.gridMode -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 108.dp),
-                        contentPadding = PaddingValues(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        columns = GridCells.Adaptive(minSize = 100.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         items(dayFiles, key = { it.path }) { item ->
                             DayGridTile(
@@ -599,8 +606,8 @@ fun CalendarScreen(
                     }
 
                     else -> LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         items(dayFiles, key = { it.path }) { item ->
                             FileRow(
@@ -753,7 +760,7 @@ private fun MonthHeader(
 ) {
     val label = YearMonth.of(year, month).format(DateTimeFormatter.ofPattern("MMMM yyyy"))
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onPrevious) {
@@ -765,12 +772,12 @@ private fun MonthHeader(
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = label.replaceFirstChar(Char::uppercase),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
             )
             if (summary != null) {
                 Text(
                     text = summary,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = monoStyle(size = 13.sp, lineHeight = 17.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -782,7 +789,10 @@ private fun MonthHeader(
             )
         }
         TextButton(onClick = onToday) {
-            Text(stringResource(R.string.calendar_today))
+            Text(
+                text = stringResource(R.string.calendar_today).uppercase(),
+                style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.8.sp, lineHeight = 16.sp),
+            )
         }
     }
 }
@@ -808,12 +818,12 @@ private fun MonthGrid(
     }
     val today = LocalDate.now()
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             dayLabels.forEach { label ->
                 Text(
                     text = label.uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.8.sp, lineHeight = 16.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
@@ -824,7 +834,7 @@ private fun MonthGrid(
         cells.chunked(7).forEach { week ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 week.forEach { day ->
-                    Box(modifier = Modifier.weight(1f).padding(2.dp)) {
+                    Box(modifier = Modifier.weight(1f).padding(1.5.dp)) {
                         if (day == null) {
                             Spacer(Modifier.aspectRatio(1f))
                         } else {
@@ -859,36 +869,30 @@ private fun DayCell(
     onClick: () -> Unit,
 ) {
     val intensity = if (maxCount <= 0) 0f else (count.toFloat() / maxCount.toFloat())
-    // On a dark surface a single-hue ramp at low alpha disappears; the same
-    // data needs a wider range to stay readable.
-    val darkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val heat = if (darkSurface) 0.18f + intensity * 0.42f else 0.10f + intensity * 0.30f
     val background = when {
         isSelected -> MaterialTheme.colorScheme.primary
-        count > 0 -> MaterialTheme.colorScheme.primary.copy(alpha = heat)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
     val textColor = when {
         isSelected -> MaterialTheme.colorScheme.onPrimary
         isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val shape = RoundedCornerShape(4.dp)
 
     Box(
         modifier = Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
             .background(background)
-            .then(
-                if (isToday && !isSelected) {
-                    Modifier.border(
-                        width = 1.5.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                } else {
-                    Modifier
-                }
+            .border(
+                width = if (isToday && !isSelected) 1.5.dp else 1.dp,
+                color = when {
+                    isSelected -> MaterialTheme.colorScheme.primary
+                    isToday -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                },
+                shape = shape,
             )
             .clickable(enabled = !isFuture || count > 0, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -900,23 +904,34 @@ private fun DayCell(
             Text(
                 text = day.toString(),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (isSelected || isToday) FontWeight.Medium else FontWeight.Normal,
                 color = textColor,
             )
-            if (count > 0) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    maxLines = 1,
-                )
-            } else {
-                Spacer(Modifier.height(15.dp))
-            }
+            Text(
+                text = if (count > 0) count.toString() else "\u00A0",
+                style = monoStyle(size = 11.sp, lineHeight = 14.sp),
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                maxLines = 1,
+            )
+        }
+        if (count > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(intensity.coerceIn(0.08f, 1f))
+                    .height(2.dp)
+                    .background(
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    ),
+            )
         }
     }
 }
@@ -932,7 +947,7 @@ private fun DayHeader(
     onToggleView: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -944,7 +959,7 @@ private fun DayHeader(
                         .format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
                         .replaceFirstChar(Char::uppercase)
                 },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -955,7 +970,7 @@ private fun DayHeader(
                         fileCount,
                         fileCount,
                     ) + " · " + Formatters.bytes(bytes),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = monoStyle(size = 13.sp, lineHeight = 17.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -965,6 +980,7 @@ private fun DayHeader(
                 Icon(
                     imageVector = if (gridMode) Icons.Filled.ViewList else Icons.Filled.GridView,
                     contentDescription = stringResource(R.string.cd_view_mode),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -982,16 +998,16 @@ private fun DayGridTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(3.dp))
             .background(
                 if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    Color.Transparent
                 }
             )
             .clickable(onClick = onClick)
-            .padding(8.dp),
+            .padding(2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -1002,6 +1018,8 @@ private fun DayGridTile(
             FileThumb(
                 item = item,
                 enabled = true,
+                fill = true,
+                corner = 3,
                 modifier = Modifier.fillMaxSize(),
             )
             if (selectionMode && selected) {
@@ -1024,8 +1042,8 @@ private fun DayGridTile(
         }
         Text(
             text = item.name,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 2,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )

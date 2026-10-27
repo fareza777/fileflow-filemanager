@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,6 +57,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fileflow.app.ui.theme.monoStyle
+import com.fileflow.app.ui.theme.sectionLabelStyle
 
 /**
  * A small action that sits inside a row of text — "View all", "Rescan",
@@ -100,43 +104,66 @@ fun SectionHeader(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // A short accent bar instead of plain text on a background: it gives
-        // each section a fixed anchor the eye can find while scrolling, which
-        // a bold line of the same grey does not.
-        Box(
-            modifier = Modifier
-                .size(width = 3.dp, height = 16.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.primary),
-        )
-        Spacer(Modifier.width(10.dp))
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = title.uppercase(),
+            style = sectionLabelStyle(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         trailing?.invoke()
+    }
+}
+
+/** A text tab with a 2dp underline. Used where a row of pills would be noise. */
+@Composable
+fun FilterTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedLine = MaterialTheme.colorScheme.primary
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp)
+            .drawBehind {
+                if (selected) {
+                    drawLine(
+                        color = selectedLine,
+                        start = androidx.compose.ui.geometry.Offset(0f, size.height),
+                        end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+                        strokeWidth = 2.dp.toPx(),
+                    )
+                }
+            },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+        )
     }
 }
 
 /**
  * The picture an empty screen shows.
  *
- * This is drawn rather than shipped as an image, and that is the whole point:
- * it takes the theme's own colour, so it belongs to the wallpaper-derived
- * palette on Android 12 and to the brand palette everywhere else, and it
- * follows the user into dark mode instead of glowing white on black. It also
- * weighs nothing — a raster illustration per empty state would have added more
- * to the download than every icon in the app put together.
- *
- * The composition is a tilted stack of sheets behind a rounded tile, which
- * reads as "documents" without depicting any particular file type. It animates
- * in once and then holds still: a loop that never stops is a loop that never
- * stops drawing.
+ * A line drawing rather than a gradient tile: two offset sheets and one framed
+ * glyph, all taking their colour from the theme. It draws once and holds still;
+ * the point is direction, not decoration.
  */
 @Composable
 private fun EmptyArt(
@@ -149,7 +176,7 @@ private fun EmptyArt(
 
     val settle by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
         label = "settle",
     )
     val fade by animateFloatAsState(
@@ -164,75 +191,61 @@ private fun EmptyArt(
     ) {
         Box(
             modifier = Modifier
-                .size(140.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
-                    )
-                )
-        )
-
-        // Two sheets, turned away from each other, so the stack has depth
-        // without any of it being shading.
-        Box(
-            modifier = Modifier
-                .offset(x = (-13).dp, y = 2.dp)
+                .offset(x = (-14).dp, y = 4.dp)
                 .size(width = 56.dp, height = 72.dp)
                 .graphicsLayer {
-                    rotationZ = -13f * settle
-                    alpha = fade * 0.9f
+                    rotationZ = -9f * settle
+                    alpha = fade * 0.8f
+                    scaleX = 0.94f + 0.06f * settle
+                    scaleY = 0.94f + 0.06f * settle
+                }
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(8.dp),
+                )
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = 14.dp, y = 2.dp)
+                .size(width = 56.dp, height = 72.dp)
+                .graphicsLayer {
+                    rotationZ = 8f * settle
+                    alpha = fade * 0.8f
+                    scaleX = 0.94f + 0.06f * settle
+                    scaleY = 0.94f + 0.06f * settle
+                }
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(8.dp),
+                )
+        )
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
                     scaleX = 0.9f + 0.1f * settle
                     scaleY = 0.9f + 0.1f * settle
                 }
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .size(68.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                 .border(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(14.dp),
-                )
-        )
-        Box(
-            modifier = Modifier
-                .offset(x = 13.dp, y = 1.dp)
-                .size(width = 56.dp, height = 72.dp)
-                .graphicsLayer {
-                    rotationZ = 11f * settle
-                    alpha = fade * 0.9f
-                    scaleX = 0.9f + 0.1f * settle
-                    scaleY = 0.9f + 0.1f * settle
-                }
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(14.dp),
-                )
-        )
-
-        // The glyph sits on a solid tile in the brand colour: the one saturated
-        // element, and the thing the eye lands on.
-        Box(
-            modifier = Modifier
-                .graphicsLayer {
-                    scaleX = 0.86f + 0.14f * settle
-                    scaleY = 0.86f + 0.14f * settle
-                }
-                .size(72.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(accent, accent.copy(alpha = 0.74f)),
-                    )
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(10.dp),
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(32.dp),
+                tint = accent,
+                modifier = Modifier.size(28.dp),
             )
         }
     }
@@ -276,66 +289,67 @@ fun StatPill(
     modifier: Modifier = Modifier,
     accent: Color? = null,
 ) {
-    val tint = accent ?: MaterialTheme.colorScheme.primary
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = tint.copy(alpha = 0.09f),
+    Column(
+        modifier = modifier.padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = accent ?: MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = label.uppercase(),
+            style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.9.sp, lineHeight = 16.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = monoStyle(size = 15.sp, weight = FontWeight.Medium, lineHeight = 20.sp),
+            color = accent ?: MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 /**
- * Shared quiet surfaces keep tools, lists and settings in the same visual
- * system. Accents are reserved for meaningful actions, not every card edge.
+ * A quiet bounded surface for grouped controls and summaries.
+ *
+ * Deliberately not every section: Home, Settings and the file lists are flat.
+ * This exists for the places that genuinely need a boundary, and stays at the
+ * low end of the radius scale so it never reads as a bubble.
  */
 @Composable
 fun SectionCard(
     modifier: Modifier = Modifier,
-    accent: Color? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    flat: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(10.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(
-            width = 1.dp,
-            color = (accent ?: MaterialTheme.colorScheme.outlineVariant).copy(alpha = 0.25f),
-        ),
+        color = if (flat) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = if (flat) {
+            null
+        } else {
+            BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+            )
+        },
     ) {
         Box(
-            modifier = Modifier
-                .padding(contentPadding),
+            modifier = Modifier.padding(contentPadding),
         ) {
             Column(content = content)
         }
     }
 }
 
-/** A recognisable entry point to a feature, with one accessible touch target. */
+/** A feature entry point as an editorial strip, not a pastel card. */
 @Composable
 fun FeatureBanner(
     title: String,
@@ -344,28 +358,38 @@ fun FeatureBanner(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.7f))
         Row(
-            modifier = Modifier.padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 2.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Surface(shape = RoundedCornerShape(16.dp), color = scheme.primary) {
-                Icon(icon, contentDescription = null, tint = scheme.onPrimary,
-                    modifier = Modifier.padding(14.dp).size(26.dp))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(26.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(description, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.7f))
     }
 }
 
@@ -381,7 +405,7 @@ fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(14.dp),
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -466,41 +490,25 @@ fun ProgressPanel(
     onCancel: (() -> Unit)? = null,
     elevated: Boolean = false,
 ) {
-    val tint = MaterialTheme.colorScheme.primary
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        // The floating bar draws this over live content, so it gets an opaque
-        // surface and a shadow of its own. The translucent tint it uses inside
-        // cards let the text and boxes underneath read straight through it —
-        // the overlap that looked like two layouts drawn on top of each other.
-        color = if (elevated) {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        } else {
-            tint.copy(alpha = 0.07f)
-        },
+        shape = RoundedCornerShape(10.dp),
+        color = if (elevated) scheme.surfaceContainerHigh else Color.Transparent,
         shadowElevation = if (elevated) 10.dp else 0.dp,
-        border = if (elevated) null else BorderStroke(1.dp, tint.copy(alpha = 0.18f)),
+        border = if (elevated) null else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(tint.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = tint,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = scheme.primary,
+                )
+                Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
@@ -511,8 +519,8 @@ fun ProgressPanel(
                     if (detail != null) {
                         Text(
                             text = detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = monoStyle(size = 13.sp, lineHeight = 17.sp),
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -521,9 +529,8 @@ fun ProgressPanel(
                 if (fraction != null) {
                     Text(
                         text = "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tint,
+                        style = monoStyle(size = 13.sp, weight = FontWeight.Medium),
+                        color = scheme.primary,
                     )
                 }
                 if (onCancel != null) {
@@ -540,10 +547,10 @@ fun ProgressPanel(
                 progress = { fraction?.coerceIn(0f, 1f) ?: 0f },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = tint,
-                trackColor = tint.copy(alpha = 0.14f),
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = scheme.primary,
+                trackColor = scheme.surfaceVariant,
                 drawStopIndicator = {},
             )
         }
@@ -565,15 +572,15 @@ fun StorageBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(10.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .height(8.dp)
+            .clip(RoundedCornerShape(2.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         if (segments.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
-                    .height(10.dp)
+                    .height(8.dp)
                     .background(MaterialTheme.colorScheme.primary),
             )
         } else {
@@ -582,7 +589,7 @@ fun StorageBar(
                     Box(
                         modifier = Modifier
                             .weight(weight.coerceAtLeast(0.001f))
-                            .height(10.dp)
+                            .height(8.dp)
                             .background(color),
                     )
                 }
@@ -601,16 +608,16 @@ fun SelectableRow(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
         } else {
             Color.Transparent
         },
-        shape = MaterialTheme.shapes.small,
+        shape = RoundedCornerShape(4.dp),
     ) {
         Row(
             modifier = Modifier
                 .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(horizontal = 2.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SelectionDot(selected)
@@ -622,11 +629,11 @@ fun SelectableRow(
 
 @Composable
 fun SelectionDot(selected: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.size(22.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.size(20.dp), contentAlignment = Alignment.Center) {
         if (selected) {
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(18.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
@@ -635,15 +642,15 @@ fun SelectionDot(selected: Boolean, modifier: Modifier = Modifier) {
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(13.dp),
                 )
             }
         } else {
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(18.dp)
                     .clip(CircleShape)
-                    .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
         }
     }
@@ -661,15 +668,15 @@ fun KeyValueRow(
         verticalAlignment = Alignment.Top,
     ) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            text = label.uppercase(),
+            style = monoStyle(size = 13.sp, weight = FontWeight.Medium, letterSpacing = 0.8.sp, lineHeight = 18.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(110.dp),
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (emphasize) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (emphasize) FontWeight.Medium else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
@@ -695,6 +702,7 @@ fun UsageRow(
     accent: Color,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    typeLabel: String? = null,
     showChevron: Boolean = false,
     muted: Boolean = false,
     selected: Boolean = false,
@@ -705,10 +713,10 @@ fun UsageRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(
                 if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
                 } else {
                     Color.Transparent
                 },
@@ -723,35 +731,49 @@ fun UsageRow(
                     else -> Modifier
                 },
             )
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 2.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = if (muted) 0.08f else 0.14f)),
+                .size(32.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(accent.copy(alpha = if (muted) 0.06f else 0.09f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (muted) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    accent
-                },
-                modifier = Modifier.size(19.dp),
-            )
+            if (typeLabel != null) {
+                Text(
+                    text = typeLabel,
+                    style = monoStyle(size = 11.sp, weight = FontWeight.Medium, letterSpacing = 0.3.sp, lineHeight = 15.sp),
+                    color = if (muted) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        accent
+                    },
+                    maxLines = 1,
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (muted) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        accent
+                    },
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
 
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = name,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -759,27 +781,26 @@ fun UsageRow(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = sizeLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = monoStyle(size = 13.sp, weight = FontWeight.Medium, lineHeight = 18.sp),
                 )
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                        .height(5.dp)
+                        .height(4.dp)
                         .background(accent.copy(alpha = 0.85f)),
                 )
             }
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
+                style = monoStyle(size = 13.sp, lineHeight = 17.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -795,13 +816,13 @@ fun UsageRow(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
 }
 
-/** Where you are, and the way back up — one tap per level. */
+/** Where you are, and the way back up — a mono path, not a row of chips. */
 @Composable
 fun BreadcrumbBar(
     segments: List<Pair<String, String>>,
@@ -811,34 +832,42 @@ fun BreadcrumbBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp),
+            .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         segments.forEachIndexed { index, (name, path) ->
             if (index > 0) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                Text(
+                    text = "/",
+                    style = monoStyle(size = 13.sp, lineHeight = 18.sp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(horizontal = 2.dp),
                 )
             }
             val isLast = index == segments.lastIndex
             Text(
                 text = name,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal,
+                style = monoStyle(
+                    size = 13.sp,
+                    weight = if (isLast) FontWeight.Medium else FontWeight.Normal,
+                    letterSpacing = 0.2.sp,
+                    lineHeight = 18.sp,
+                ),
                 color = if (isLast) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = !isLast) { onJump(path) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                modifier = if (isLast) {
+                    Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                } else {
+                    Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onJump(path) }
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                },
             )
         }
     }

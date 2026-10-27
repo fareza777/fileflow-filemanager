@@ -41,6 +41,11 @@
     <string name="home_analyzing">Analysing storage…</string>
     <string name="home_shortcuts">Places</string>
     <string name="home_used_label">used</string>
+    <string name="home_metric_files">Files</string>
+    <string name="home_metric_free">Free</string>
+    <string name="home_metric_volumes">Volumes</string>
+    <string name="home_search_hint">Search files, content, or photos</string>
+    <string name="ad_label">Sponsored</string>
     <string name="home_scan_now">Analyse my storage</string>
     <string name="home_scan_action">Scan</string>
     <string name="action_remove_shortcut">Remove from places</string>

@@ -1,5 +1,7 @@
 package com.fileflow.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,11 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,20 +35,23 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
 import com.fileflow.app.R
 import com.fileflow.app.core.model.FileItem
 import com.fileflow.app.core.util.Formatters
+import com.fileflow.app.ui.theme.monoStyle
 import java.io.File
 
 /**
  * The one row shape used everywhere: browser, search, duplicates, large files,
- * trash and the calendar. Keeping it identical is what makes the app feel like
- * one tool rather than six.
+ * trash and the calendar. A 2dp category spine gives the list a scannable
+ * rhythm; the metadata is mono so sizes and dates line up down the column.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -58,39 +67,57 @@ fun FileRow(
     accent: Color? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+    val tint = accent ?: FileVisuals.accentFor(item.category)
+    val background by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
         } else {
             Color.Transparent
         },
-        shape = MaterialTheme.shapes.small,
+        animationSpec = tween(durationMillis = 140),
+        label = "file-row-selection",
+    )
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = background,
+        shape = RoundedCornerShape(4.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(if (selected) MaterialTheme.colorScheme.primary else tint),
+            )
+            Spacer(Modifier.width(8.dp))
+
             if (selectionMode) {
                 SelectionDot(selected)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
             }
 
-            FileThumb(item = item, enabled = thumbnail, accent = accent)
+            FileThumb(item = item, enabled = thumbnail, accent = tint)
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.1).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(1.dp))
                 // Formatting a date is expensive enough that doing it on every
                 // unrelated recomposition shows up while flinging a list.
                 val line = subtitle ?: remember(item.path, item.sizeBytes, item.lastModified) {
@@ -98,15 +125,21 @@ fun FileRow(
                 }
                 Text(
                     text = line,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = monoStyle(size = 13.sp, lineHeight = 17.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             trailing?.invoke()
+            }
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 10.dp),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
         }
     }
 }
@@ -141,11 +174,11 @@ fun FileThumb(
      */
     pixels: Int = THUMBNAIL_PIXELS,
     /** Corner radius; larger tiles want a larger radius to read as designed. */
-    corner: Int = if (fill) 14 else 12,
+    corner: Int = if (fill) 8 else 4,
 ) {
     val tint = accent ?: FileVisuals.accentFor(item.category)
     val shape = RoundedCornerShape(corner.dp)
-    val iconSize = if (fill) 34.dp else 21.dp
+    val iconSize = if (fill) 32.dp else 20.dp
     val side = if (fill) 0.dp else THUMB_SIZE
     val kind = remember(item.path, item.extension, item.sizeBytes, enabled, item.isDirectory) {
         thumbKindOf(item, enabled)
@@ -153,9 +186,9 @@ fun FileThumb(
 
     Box(
         modifier = if (fill) {
-            modifier.fillMaxSize().clip(shape).background(tint.copy(alpha = 0.14f))
+            modifier.fillMaxSize().clip(shape).background(tint.copy(alpha = 0.08f))
         } else {
-            modifier.size(side).clip(shape).background(tint.copy(alpha = 0.14f))
+            modifier.size(side).clip(shape).background(tint.copy(alpha = 0.08f))
         },
         contentAlignment = Alignment.Center,
     ) {
@@ -163,15 +196,40 @@ fun FileThumb(
         // one loads, so the row is never blank while decoding — and when the
         // decode fails, which is routine for a corrupt photo, a codec the phone
         // does not ship, or a clip shorter than the frame we asked for, the row
-        // falls back to the file's own icon instead of an empty tinted box.
-        Icon(
-            imageVector = FileVisuals.iconFor(item.extension, item.isDirectory),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(iconSize),
-        )
+        // falls back to the file's own type instead of an empty tinted box.
+        if (item.isDirectory) {
+            Icon(
+                imageVector = Icons.Outlined.Folder,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(iconSize),
+            )
+        } else {
+            Text(
+                text = FileVisuals.typeLabel(item.extension),
+                style = monoStyle(
+                    size = if (fill) 13.sp else 11.sp,
+                    weight = FontWeight.Medium,
+                    letterSpacing = 0.4.sp,
+                    lineHeight = 16.sp,
+                ),
+                color = tint,
+                maxLines = 1,
+            )
+        }
 
-        if (kind == ThumbKind.NONE) return@Box
+        if (kind == ThumbKind.NONE) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(
+                        width = 1.dp,
+                        color = tint.copy(alpha = 0.12f),
+                        shape = shape,
+                    )
+            )
+            return@Box
+        }
 
         val context = LocalContext.current
         val request = remember(item.path, kind, pixels) {
@@ -230,7 +288,7 @@ private fun thumbKindOf(item: FileItem, enabled: Boolean): ThumbKind {
 private const val THUMBNAIL_PIXELS = 256
 
 /** Row thumbnail edge. Sized to read as a picture, not as a swatch. */
-private val THUMB_SIZE = 46.dp
+private val THUMB_SIZE = 44.dp
 
 /** Decode target for the large tiles on the home screen. */
 const val TILE_THUMBNAIL_PIXELS = 512
@@ -257,14 +315,14 @@ fun BadgeRow(
     ) {
         labels.take(3).forEach { label ->
             Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                shape = RoundedCornerShape(3.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = monoStyle(size = 12.sp, lineHeight = 16.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                 )
             }
         }

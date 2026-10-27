@@ -77,6 +77,7 @@ import com.fileflow.app.ui.components.ConfirmDialog
 import com.fileflow.app.ui.components.EmptyState
 import com.fileflow.app.ui.components.FileActionSheet
 import com.fileflow.app.ui.components.FileRow
+import com.fileflow.app.ui.components.FilterTab
 import com.fileflow.app.ui.components.FolderPickerSheet
 import com.fileflow.app.ui.components.SearchField
 import com.fileflow.app.ui.components.SelectionActionBar
@@ -216,7 +217,7 @@ fun SearchScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SearchField(
@@ -234,14 +235,14 @@ fun SearchScreen(
 
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SearchMode.entries.forEach { mode ->
-                            FilterChip(
+                            FilterTab(
+                                label = labelForMode(mode),
                                 selected = state.mode == mode,
                                 onClick = { viewModel.setMode(mode) },
-                                label = { Text(labelForMode(mode)) },
                             )
                         }
                     }
@@ -334,13 +335,13 @@ fun SearchScreen(
                     if (state.mode == SearchMode.NAME) {
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             FileCategory.entries.forEach { category ->
-                                FilterChip(
+                                FilterTab(
+                                    label = labelForCategory(category),
                                     selected = category in state.filters.categories,
                                     onClick = { viewModel.toggleCategory(category) },
-                                    label = { Text(labelForCategory(category)) },
                                 )
                             }
                         }
@@ -439,8 +440,8 @@ fun SearchScreen(
                         )
                     } else {
                         LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
                         ) {
                             items(state.hits, key = { it.path }) { hit ->
                                 ContentHitRow(
@@ -474,8 +475,8 @@ fun SearchScreen(
                     )
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         items(state.results, key = { it.path }) { candidate ->
                             // Converting allocates; doing it per frame for every

@@ -36,11 +36,13 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Troubleshoot
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,28 +50,33 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fileflow.app.R
 import com.fileflow.app.ui.components.AdBanner
 import com.fileflow.app.ui.components.SectionCard
 import com.fileflow.app.ui.components.SectionHeader
 import com.fileflow.app.ui.components.FeatureBanner
+import com.fileflow.app.ui.theme.monoStyle
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsScreen(onOpenTool: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.tools_title)) })
+            TopAppBar(
+                title = { Text(stringResource(R.string.tools_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
         },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxWidth().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 FeatureBanner(
@@ -84,28 +91,25 @@ fun ToolsScreen(onOpenTool: (String) -> Unit) {
             // journal and a run log side by side as if they were the same thing.
             item { SectionHeader(stringResource(R.string.tools_insight)) }
             item {
-                SectionCard {
+                SectionCard(flat = true, contentPadding = PaddingValues(0.dp)) {
                     Column {
                         ToolRow(
                             icon = Icons.Filled.CalendarMonth,
                             title = stringResource(R.string.tool_calendar),
                             subtitle = stringResource(R.string.tool_calendar_desc),
                             onClick = { onOpenTool("calendar") },
-                            accent = scheme.tertiary,
                         )
                         ToolRow(
                             icon = Icons.Filled.PieChart,
                             title = stringResource(R.string.tool_analyzer),
                             subtitle = stringResource(R.string.tool_analyzer_desc),
                             onClick = { onOpenTool("analyzer") },
-                            accent = scheme.primary,
                         )
                         ToolRow(
                             icon = Icons.Filled.Memory,
                             title = stringResource(R.string.tool_large),
                             subtitle = stringResource(R.string.tool_large_desc),
                             onClick = { onOpenTool("large") },
-                            accent = scheme.secondary,
                         )
                     }
                 }
@@ -113,42 +117,37 @@ fun ToolsScreen(onOpenTool: (String) -> Unit) {
 
             item { SectionHeader(stringResource(R.string.tools_cleanup)) }
             item {
-                SectionCard {
+                SectionCard(flat = true, contentPadding = PaddingValues(0.dp)) {
                     Column {
                         ToolRow(
                             icon = Icons.Filled.ContentCopy,
                             title = stringResource(R.string.tool_duplicates),
                             subtitle = stringResource(R.string.tool_duplicates_desc),
                             onClick = { onOpenTool("duplicates") },
-                            accent = scheme.tertiary,
                         )
                         ToolRow(
                             icon = Icons.Filled.CleaningServices,
                             title = stringResource(R.string.tool_junk),
                             subtitle = stringResource(R.string.tool_junk_desc),
                             onClick = { onOpenTool("junk") },
-                            accent = scheme.error,
                         )
                         ToolRow(
                             icon = Icons.Filled.AutoAwesome,
                             title = stringResource(R.string.tool_rename),
                             subtitle = stringResource(R.string.tool_rename_desc),
                             onClick = { onOpenTool("rename") },
-                            accent = scheme.primary,
                         )
                         ToolRow(
                             icon = Icons.Filled.Inventory2,
                             title = stringResource(R.string.tool_compress),
                             subtitle = stringResource(R.string.tool_compress_desc),
                             onClick = { onOpenTool("compress") },
-                            accent = scheme.secondary,
                         )
                         ToolRow(
                             icon = Icons.Filled.SwapHoriz,
                             title = stringResource(R.string.tool_convert),
                             subtitle = stringResource(R.string.tool_convert_desc),
                             onClick = { onOpenTool("convert") },
-                            accent = scheme.tertiary,
                         )
                     }
                 }
@@ -156,42 +155,37 @@ fun ToolsScreen(onOpenTool: (String) -> Unit) {
 
             item { SectionHeader(stringResource(R.string.tools_keep)) }
             item {
-                SectionCard {
+                SectionCard(flat = true, contentPadding = PaddingValues(0.dp)) {
                     Column {
                         ToolRow(
                             icon = Icons.Filled.Star,
                             title = stringResource(R.string.tool_starred),
                             subtitle = stringResource(R.string.tool_starred_desc),
                             onClick = { onOpenTool("starred") },
-                            accent = scheme.tertiary,
                         )
                         ToolRow(
                             icon = Icons.Filled.Devices,
                             title = stringResource(R.string.tool_transfer),
                             subtitle = stringResource(R.string.tool_transfer_desc),
                             onClick = { onOpenTool("transfer") },
-                            accent = scheme.primary,
                         )
                         ToolRow(
                             icon = Icons.Filled.DeleteSweep,
                             title = stringResource(R.string.tool_trash),
                             subtitle = stringResource(R.string.tool_trash_desc),
                             onClick = { onOpenTool("trash") },
-                            accent = scheme.secondary,
                         )
                         ToolRow(
                             icon = Icons.Filled.History,
                             title = stringResource(R.string.tool_changes),
                             subtitle = stringResource(R.string.tool_changes_desc),
                             onClick = { onOpenTool("changes") },
-                            accent = scheme.primary,
                         )
                         ToolRow(
                             icon = Icons.Filled.History,
                             title = stringResource(R.string.tool_history),
                             subtitle = stringResource(R.string.tool_history_desc),
                             onClick = { onOpenTool("history") },
-                            accent = scheme.tertiary,
                         )
                     }
                 }
@@ -199,35 +193,31 @@ fun ToolsScreen(onOpenTool: (String) -> Unit) {
 
             item { SectionHeader(stringResource(R.string.tools_advanced)) }
             item {
-                SectionCard {
+                SectionCard(flat = true, contentPadding = PaddingValues(0.dp)) {
                     Column {
                         ToolRow(
                             icon = Icons.Filled.Splitscreen,
                             title = stringResource(R.string.tool_dual),
                             subtitle = stringResource(R.string.tool_dual_desc),
                             onClick = { onOpenTool("dual") },
-                            accent = scheme.primary,
                         )
                         ToolRow(
                             icon = Icons.Filled.Compare,
                             title = stringResource(R.string.tool_compare),
                             subtitle = stringResource(R.string.tool_compare_desc),
                             onClick = { onOpenTool("compare") },
-                            accent = scheme.tertiary,
                         )
                         ToolRow(
                             icon = Icons.Filled.Sync,
                             title = stringResource(R.string.tool_sync),
                             subtitle = stringResource(R.string.tool_sync_desc),
                             onClick = { onOpenTool("sync") },
-                            accent = scheme.tertiary,
                         )
                         ToolRow(
                             icon = Icons.Filled.CloudQueue,
                             title = stringResource(R.string.tool_remote),
                             subtitle = stringResource(R.string.tool_remote_desc),
                             onClick = { onOpenTool("remote") },
-                            accent = scheme.secondary,
                         )
                     }
                 }
@@ -235,42 +225,37 @@ fun ToolsScreen(onOpenTool: (String) -> Unit) {
 
             item { SectionHeader(stringResource(R.string.tools_analysis)) }
             item {
-                SectionCard {
+                SectionCard(flat = true, contentPadding = PaddingValues(0.dp)) {
                     Column {
                         ToolRow(
                             icon = Icons.Filled.Troubleshoot,
                             title = stringResource(R.string.tool_inspect),
                             subtitle = stringResource(R.string.tool_inspect_desc),
                             onClick = { onOpenTool("inspect") },
-                            accent = scheme.primary,
                         )
                         ToolRow(
                             icon = Icons.Filled.PhotoLibrary,
                             title = stringResource(R.string.tool_photos),
                             subtitle = stringResource(R.string.tool_photos_desc),
                             onClick = { onOpenTool("photos") },
-                            accent = scheme.tertiary,
                         )
                         ToolRow(
                             icon = Icons.Filled.Shield,
                             title = stringResource(R.string.tool_shield),
                             subtitle = stringResource(R.string.tool_shield_desc),
                             onClick = { onOpenTool("shield") },
-                            accent = scheme.secondary,
                         )
                         ToolRow(
                             icon = Icons.Filled.Android,
                             title = stringResource(R.string.tool_apps),
                             subtitle = stringResource(R.string.tool_apps_desc),
                             onClick = { onOpenTool("apps") },
-                            accent = scheme.primary,
                         )
                         ToolRow(
                             icon = Icons.Filled.History,
                             title = stringResource(R.string.tool_versions),
                             subtitle = stringResource(R.string.tool_versions_desc),
                             onClick = { onOpenTool("versions") },
-                            accent = scheme.tertiary,
                         )
                     }
                 }
@@ -288,47 +273,48 @@ private fun ToolRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    accent: Color,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // One accent per tool, drawn from the same family the badges on the home
-        // summary use, so a tool is recognisable by colour before its label is
-        // read — a column of ten identical primary tiles says nothing.
-        Box(
+    Column {
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(4.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 2.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = subtitle,
+                    style = monoStyle(size = 12.sp, lineHeight = 16.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
         }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 30.dp),
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
         )
     }
 }

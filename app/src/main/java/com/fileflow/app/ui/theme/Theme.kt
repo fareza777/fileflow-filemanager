@@ -9,8 +9,12 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import com.fileflow.app.data.prefs.ColorTheme
 import com.fileflow.app.data.prefs.ThemeMode
 
@@ -78,12 +82,32 @@ private val DarkScheme = darkColorScheme(
     onErrorContainer = OnErrorContainerDark,
 )
 
+@Immutable
+data class DockColors(
+    val background: Color,
+    val content: Color,
+    val muted: Color,
+    val rule: Color,
+)
+
+val LocalMonoFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
+val LocalIsDark = staticCompositionLocalOf { false }
+val LocalDockColors = staticCompositionLocalOf {
+    DockColors(
+        background = Color(0xFF141517),
+        content = Color(0xFFEDECE7),
+        muted = Color(0xFF8B9298),
+        rule = Color(0xFF2A2E31),
+    )
+}
+
 @Composable
 fun FileFlowTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     colorTheme: ColorTheme = ColorTheme.DEFAULT,
     // Defaults to the platform family; the provider swaps it in once loaded.
-    fontFamily: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Default,
+    fontFamily: FontFamily = FontFamily.Default,
+    monoFamily: FontFamily = FontFamily.Monospace,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -92,13 +116,30 @@ fun FileFlowTheme(
         ThemeMode.DARK -> true
     }
     val context = LocalContext.current
-    // Wallpaper colours come from the platform, so they only exist on Android 12
-    // and newer; every other choice is a palette this app carries itself.
     val wallpaper = colorTheme == ColorTheme.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val scheme = when {
-        wallpaper ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        wallpaper -> brandedDynamic(
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),
+            dark,
+        )
         else -> paletteScheme(colorTheme, dark) ?: if (dark) DarkScheme else LightScheme
+    }
+
+    val accents = if (dark) DarkAccents else LightAccents
+    val dock = if (dark) {
+        DockColors(
+            background = Color(0xFF141719),
+            content = Color(0xFFE9E7E1),
+            muted = Color(0xFF777D84),
+            rule = Color(0xFF2A2E31),
+        )
+    } else {
+        DockColors(
+            background = Color(0xFF141517),
+            content = Color(0xFFEDECE7),
+            muted = Color(0xFF8B9298),
+            rule = Color(0xFF2A2E31),
+        )
     }
 
     MaterialTheme(
@@ -106,22 +147,12 @@ fun FileFlowTheme(
         typography = remember(fontFamily) { fileFlowTypography(fontFamily) },
         shapes = FileFlowShapes,
     ) {
-        // Fixed accent hexes fight a wallpaper-derived scheme: the icons keep
-        // their own palette while everything around them moves. Rotating the
-        // scheme's own hues keeps the category colours related to the theme
-        // instead of merely coexisting with it.
-        val accents = if (wallpaper) rememberAccentPalette(scheme, dark) else DefaultAccents
-        CompositionLocalProvider(LocalAccents provides accents, content = content)
+        CompositionLocalProvider(
+            LocalAccents provides accents,
+            LocalMonoFamily provides monoFamily,
+            LocalIsDark provides dark,
+            LocalDockColors provides dock,
+            content = content,
+        )
     }
 }
-
-private val DefaultAccents = AccentPalette(
-    images = AccentImages,
-    videos = AccentVideos,
-    audio = AccentAudio,
-    documents = AccentDocuments,
-    archives = AccentArchives,
-    apps = AccentApps,
-    code = AccentCode,
-    other = AccentOther,
-)

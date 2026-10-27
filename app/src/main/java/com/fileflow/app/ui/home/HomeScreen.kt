@@ -1,5 +1,8 @@
 package com.fileflow.app.ui.home
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -12,9 +15,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,10 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,8 +55,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,6 +66,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fileflow.app.R
@@ -73,16 +76,15 @@ import com.fileflow.app.core.util.Formatters
 import com.fileflow.app.ui.components.InlineAction
 import com.fileflow.app.ui.components.AdBanner
 import com.fileflow.app.ui.components.ConfirmDialog
-import com.fileflow.app.ui.components.DonutSegment
 import com.fileflow.app.ui.components.FileActionSheet
 import com.fileflow.app.ui.components.FileRow
 import com.fileflow.app.ui.components.FileThumb
 import com.fileflow.app.ui.components.ProgressPanel
-import com.fileflow.app.ui.components.SectionCard
 import com.fileflow.app.ui.components.SectionHeader
-import com.fileflow.app.ui.components.StorageDonut
 import com.fileflow.app.ui.components.TILE_THUMBNAIL_PIXELS
+import com.fileflow.app.ui.theme.monoStyle
 import com.fileflow.app.ui.util.FileIntents
+import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,9 +122,20 @@ fun HomeScreen(
             // a band of empty space above the first card, so the dashboard
             // started below the fold of the one screen that opens on purpose.
             TopAppBar(
-                title = { Text(stringResource(R.string.home_title)) },
+                title = {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(stringResource(R.string.home_title))
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 2.dp, bottom = 3.dp)
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                },
                 actions = {
-                    // A labelled pill instead of a bare refresh glyph: the icon
+                    // A labelled action instead of a bare refresh glyph: the icon
                     // alone read as "reload the page", when what it does is walk
                     // the storage and measure it.
                     ScanButton(
@@ -130,13 +143,16 @@ fun HomeScreen(
                         onClick = { viewModel.runScan() },
                     )
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                ),
             )
         },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxWidth().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item { SearchPill(onClick = onOpenSearch) }
 
@@ -230,41 +246,39 @@ fun HomeScreen(
 
                 if (others.isNotEmpty()) {
                     item {
-                        SectionCard {
-                            Column {
-                                others.take(MAX_RECENT_ROWS).forEach { item ->
-                                    FileRow(
-                                        item = item,
-                                        // Photos and videos show the pixels, every
-                                        // other type its own icon: a "recent" list
-                                        // you cannot recognise is a list of names.
-                                        thumbnail = true,
-                                        subtitle = "${Formatters.bytes(item.sizeBytes)} · ${
-                                            Formatters.relative(item.lastModified)
-                                        } · ${
-                                            item.path.substringBeforeLast('/').substringAfterLast('/')
-                                        }",
-                                        // A tap previews: photos and text open in the
-                                        // app's own viewers, everything else goes out
-                                        // to the system. It used to always leave the
-                                        // app, even for a screenshot.
-                                        onClick = { onPreview(item) },
-                                        onLongClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            actionTarget = item
-                                        },
-                                        trailing = {
-                                            IconButton(onClick = { actionTarget = item }) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.MoreVert,
-                                                    contentDescription = stringResource(R.string.cd_more),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        },
-                                    )
-                                }
+                        Column {
+                            others.take(MAX_RECENT_ROWS).forEach { item ->
+                                FileRow(
+                                    item = item,
+                                    // Photos and videos show the pixels, every
+                                    // other type its own icon: a "recent" list
+                                    // you cannot recognise is a list of names.
+                                    thumbnail = true,
+                                    subtitle = "${Formatters.bytes(item.sizeBytes)} · ${
+                                        Formatters.relative(item.lastModified)
+                                    } · ${
+                                        item.path.substringBeforeLast('/').substringAfterLast('/')
+                                    }",
+                                    // A tap previews: photos and text open in the
+                                    // app's own viewers, everything else goes out
+                                    // to the system. It used to always leave the
+                                    // app, even for a screenshot.
+                                    onClick = { onPreview(item) },
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        actionTarget = item
+                                    },
+                                    trailing = {
+                                        IconButton(onClick = { actionTarget = item }) {
+                                            Icon(
+                                                imageVector = Icons.Filled.MoreVert,
+                                                contentDescription = stringResource(R.string.cd_more),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
@@ -352,34 +366,41 @@ private const val MAX_RECENT_ROWS = 5
  */
 @Composable
 private fun SearchPill(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            color = MaterialTheme.colorScheme.outlineVariant,
         ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(19.dp),
             )
             Text(
-                text = stringResource(R.string.search_hint),
-                style = MaterialTheme.typography.bodyLarge,
+                text = stringResource(R.string.home_search_hint),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.search_title).uppercase(),
+                style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.8.sp, lineHeight = 16.sp),
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
@@ -393,40 +414,34 @@ private fun SearchPill(onClick: () -> Unit) {
 @Composable
 private fun ScanButton(scanning: Boolean, onClick: () -> Unit) {
     val tint = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(50)
-    Surface(
+    Row(
         modifier = Modifier
-            .padding(end = 12.dp)
-            .clip(shape)
-            .clickable(enabled = !scanning, onClick = onClick),
-        shape = shape,
-        color = tint.copy(alpha = 0.12f),
+            .padding(end = 8.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(enabled = !scanning, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (scanning) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 2.dp,
-                    color = tint,
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Filled.Refresh,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.home_scan_action),
-                style = MaterialTheme.typography.labelLarge,
+        if (scanning) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(13.dp),
+                strokeWidth = 2.dp,
                 color = tint,
             )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.Refresh,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(15.dp),
+            )
         }
+        Text(
+            text = stringResource(R.string.home_scan_action).uppercase(),
+            style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.8.sp, lineHeight = 16.sp),
+            color = tint,
+        )
     }
 }
 
@@ -499,106 +514,198 @@ private fun StorageCard(
     val volume = state.primaryVolume
     val used = volume?.usedBytes ?: 0L
     val total = volume?.totalBytes ?: 0L
+    val free = volume?.freeBytes ?: 0L
     val usedFraction = if (total > 0) used.toFloat() / total.toFloat() else 0f
+    val percent = if (total > 0) (usedFraction * 100).toInt() else 0
+    val animatedFraction by animateFloatAsState(
+        targetValue = usedFraction,
+        animationSpec = tween(durationMillis = 520),
+        label = "storage-fill",
+    )
+    val animatedPercent by animateIntAsState(
+        targetValue = percent,
+        animationSpec = tween(durationMillis = 520),
+        label = "storage-percent",
+    )
+    val filesLabel = remember(state.insights?.scannedFiles) {
+        state.insights?.scannedFiles?.let { NumberFormat.getIntegerInstance().format(it) } ?: "—"
+    }
+    val rule = MaterialTheme.colorScheme.outlineVariant
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(stringResource(R.string.home_storage))
-        SectionCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StorageDonut(
-                    segments = listOf(
-                        DonutSegment(usedFraction, MaterialTheme.colorScheme.primary),
-                        DonutSegment(
-                            1f - usedFraction,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        ),
-                    ),
-                    diameter = 104.dp,
-                    thickness = 13.dp,
-                    gapDegrees = 2f,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "${(usedFraction * 100).toInt()}%",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        SectionHeader(
+            title = stringResource(R.string.home_storage),
+            trailing = {
+                Text(
+                    text = volume?.label?.uppercase() ?: "—",
+                    style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.9.sp, lineHeight = 16.sp),
+                    color = muted,
+                    maxLines = 1,
+                )
+            },
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                text = if (total > 0) animatedPercent.toString() else "—",
+                style = monoStyle(size = 46.sp, weight = FontWeight.Medium, letterSpacing = (-2.0).sp, lineHeight = 48.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "%",
+                style = monoStyle(size = 15.sp, lineHeight = 22.sp),
+                color = muted,
+                modifier = Modifier.padding(start = 3.dp, bottom = 7.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(bottom = 4.dp),
+            ) {
+                Text(
+                    text = if (volume != null) {
+                        stringResource(
+                            R.string.home_used_of,
+                            Formatters.bytes(used),
+                            Formatters.bytes(total),
                         )
-                        Text(
-                            text = stringResource(R.string.home_used_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(18.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                    } else {
+                        stringResource(R.string.common_loading)
+                    },
+                    style = monoStyle(size = 13.sp, lineHeight = 17.sp),
+                    color = muted,
+                    maxLines = 1,
+                )
+                if (volume != null) {
                     Text(
-                        text = volume?.label ?: stringResource(R.string.home_storage),
-                        style = MaterialTheme.typography.titleMedium,
+                        text = stringResource(R.string.home_free, Formatters.bytes(free)),
+                        style = monoStyle(size = 13.sp, lineHeight = 17.sp),
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = if (volume != null) {
-                            stringResource(
-                                R.string.home_used_of,
-                                Formatters.bytes(used),
-                                Formatters.bytes(total),
-                            )
-                        } else {
-                            stringResource(R.string.common_loading)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (volume != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.primary),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(
-                                    R.string.home_free,
-                                    Formatters.bytes(volume.freeBytes),
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                    state.insights?.let { insights ->
-                        if (insights.scannedFiles > 0) {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.file_count,
-                                    insights.scannedFiles,
-                                    insights.scannedFiles,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (!state.scanning && state.insights == null) {
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = onScan) {
-                    Text(stringResource(R.string.home_scan_now))
                 }
             }
         }
+
+        LedgerRail(
+            usedFraction = animatedFraction,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("0", style = monoStyle(size = 12.sp, lineHeight = 16.sp), color = muted)
+            Text("50", style = monoStyle(size = 12.sp, lineHeight = 16.sp), color = muted)
+            Text(
+                if (total > 0) Formatters.bytes(total) else "—",
+                style = monoStyle(size = 12.sp, lineHeight = 16.sp),
+                color = muted,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LedgerMetric(
+                value = filesLabel,
+                label = stringResource(R.string.home_metric_files),
+                modifier = Modifier.weight(1f),
+            )
+            LedgerDivider()
+            LedgerMetric(
+                value = if (volume != null) Formatters.bytes(free) else "—",
+                label = stringResource(R.string.home_metric_free),
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+            )
+            LedgerDivider()
+            LedgerMetric(
+                value = state.volumes.size.toString().padStart(2, '0'),
+                label = stringResource(R.string.home_metric_volumes),
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+            )
+        }
+
+        if (!state.scanning && state.insights == null) {
+            TextButton(onClick = onScan, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 6.dp)) {
+                Text(
+                    text = stringResource(R.string.home_scan_now),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun LedgerRail(usedFraction: Float, modifier: Modifier = Modifier) {
+    val rule = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(10.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .drawBehind {
+                val start = size.width * usedFraction.coerceIn(0f, 1f)
+                clipRect(left = start) {
+                    val step = 6.dp.toPx()
+                    var x = start - size.height
+                    while (x < size.width) {
+                        drawLine(
+                            color = rule.copy(alpha = 0.7f),
+                            start = androidx.compose.ui.geometry.Offset(x, size.height),
+                            end = androidx.compose.ui.geometry.Offset(x + size.height, 0f),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                        x += step
+                    }
+                }
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(usedFraction.coerceIn(0f, 1f))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
+@Composable
+private fun LedgerMetric(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = value,
+            style = monoStyle(size = 15.sp, weight = FontWeight.Medium, lineHeight = 20.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = label.uppercase(),
+            style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.9.sp, lineHeight = 16.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun LedgerDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(30.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    )
 }
 
 @Composable
@@ -606,41 +713,39 @@ private fun InsightsSection(
     state: HomeState,
     onOpenTool: (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         SectionHeader(title = stringResource(R.string.home_insights))
         val insights = state.insights
-        val scheme = MaterialTheme.colorScheme
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InsightTile(
-                label = stringResource(R.string.tool_large),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SummaryMetric(
                 value = insights?.largeCount?.toString() ?: "—",
+                label = stringResource(R.string.tool_large),
                 detail = insights?.largeTotalBytes?.takeIf { it > 0 }?.let(Formatters::bytes),
                 onClick = { onOpenTool("large") },
-                icon = Icons.Filled.Memory,
-                tint = scheme.tertiary,
                 modifier = Modifier.weight(1f),
             )
-            InsightTile(
-                label = stringResource(R.string.tool_junk),
+            SummaryDivider()
+            SummaryMetric(
                 value = insights?.let { Formatters.bytes(it.junkBytes) } ?: "—",
+                label = stringResource(R.string.tool_junk),
                 detail = insights?.junkCount?.takeIf { it > 0 }?.let { count ->
                     pluralStringResource(R.plurals.item_count, count, count)
                 },
                 onClick = { onOpenTool("junk") },
-                icon = Icons.Filled.CleaningServices,
-                tint = scheme.error,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
-            InsightTile(
-                label = stringResource(R.string.tool_trash),
+            SummaryDivider()
+            SummaryMetric(
                 value = Formatters.bytes(state.trashBytes),
+                label = stringResource(R.string.tool_trash),
                 detail = state.trashCount.takeIf { it > 0 }?.let { count ->
                     pluralStringResource(R.plurals.item_count, count, count)
                 },
                 onClick = { onOpenTool("trash") },
-                icon = Icons.Filled.DeleteOutline,
-                tint = scheme.secondary,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
         }
         // Judged by how many things were found, not by how many bytes they take
@@ -656,79 +761,62 @@ private fun InsightsSection(
                 text = stringResource(R.string.home_insight_clean),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
 }
 
 @Composable
-private fun InsightTile(
-    label: String,
+private fun SummaryMetric(
     value: String,
+    label: String,
     detail: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector,
-    tint: Color,
 ) {
-    // The three summary tiles are one row of a summary: same width already,
-    // and now the same height too. They used to grow to their content, so a
-    // tile with no detail line sat shorter than its neighbours and the row
-    // ended in a stair step. The minimum is shared and the detail line always
-    // reserves its slot, so the heights match without clipping on large fonts.
-    SectionCard(
-        modifier = modifier.heightIn(min = SUMMARY_TILE_MIN_HEIGHT),
-        contentPadding = PaddingValues(14.dp),
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // A tinted icon badge gives each metric an identity, so the three
-            // tiles read as "large / junk / trash" before the labels are even
-            // parsed. It is the same visual language as the quick actions.
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(tint.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Text(
-                    // A non-breaking space keeps the line's height when there
-                    // is no detail, so the three tiles stay the same size.
-                    text = detail ?: "\u00A0",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
+        Text(
+            text = value,
+            style = monoStyle(size = 20.sp, weight = FontWeight.Medium, letterSpacing = (-0.5).sp, lineHeight = 24.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = label.uppercase(),
+            style = monoStyle(size = 12.sp, weight = FontWeight.Medium, letterSpacing = 0.8.sp, lineHeight = 16.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            // A non-breaking space keeps the line's height when there is no
+            // detail, so the three columns stay level.
+            text = detail ?: "\u00A0",
+            style = monoStyle(size = 12.sp, lineHeight = 16.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** Shared minimum height of the three summary tiles, so the row reads level. */
-private val SUMMARY_TILE_MIN_HEIGHT = 132.dp
+@Composable
+private fun SummaryDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(36.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    )
+}
 
 /**
  * The well-known folders, as one row of chips.
@@ -747,7 +835,7 @@ private fun PlacesRow(
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(places, key = { it.path }) { place ->
             PlaceChip(
@@ -768,42 +856,33 @@ private fun PlaceChip(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(50)
-    Surface(
+    Row(
         modifier = Modifier
-            .clip(shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-        ),
+            .clip(RoundedCornerShape(4.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 2.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // A pinned place keeps the star it had in the old list, so the row
-            // still answers "which of these did I add myself".
-            Icon(
-                imageVector = if (isShortcut) Icons.Filled.Star else Icons.Filled.Folder,
-                contentDescription = null,
-                tint = if (isShortcut) {
-                    MaterialTheme.colorScheme.tertiary
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = place.name,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        // A pinned place keeps the star it had in the old list, so the row
+        // still answers "which of these did I add myself".
+        Icon(
+            imageVector = if (isShortcut) Icons.Filled.Star else Icons.Filled.Folder,
+            contentDescription = null,
+            tint = if (isShortcut) {
+                MaterialTheme.colorScheme.tertiary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = place.name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -827,10 +906,10 @@ private fun RecentMediaStrip(
     onLongPress: (FileItem) -> Unit,
 ) {
     LazyRow(
-        // The parent list already insets by 16dp, so no extra content padding
+        // The parent list already insets by 20dp, so no extra content padding
         // here — the first tile lines up with the section header above it and
         // the last one overflows the edge, which is what says "more this way".
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(items.take(8), key = { it.path }) { item ->
@@ -847,78 +926,57 @@ private fun MediaTile(
     onLongPress: (FileItem) -> Unit,
 ) {
     val isVideo = item.category == FileCategory.VIDEOS
-    Column(
-        modifier = Modifier.width(132.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    Box(
+        modifier = Modifier
+            .width(108.dp)
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(3.dp))
+            .combinedClickable(
+                onClick = { onPreview(item) },
+                onLongClick = { onLongPress(item) },
+            ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.82f)
-                .clip(RoundedCornerShape(18.dp))
-                .combinedClickable(
-                    onClick = { onPreview(item) },
-                    onLongClick = { onLongPress(item) },
-                ),
-        ) {
-            FileThumb(
-                item = item,
-                enabled = true,
-                fill = true,
-                pixels = TILE_THUMBNAIL_PIXELS,
-                corner = 18,
-            )
+        FileThumb(
+            item = item,
+            enabled = true,
+            fill = true,
+            pixels = TILE_THUMBNAIL_PIXELS,
+            corner = 3,
+        )
 
-            if (isVideo) {
-                // A play badge is what separates "photo of a screen" from
-                // "video" at a glance, without needing the filename.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.42f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            // Time stamp in the corner: the one detail that makes "recent"
-            // verifiable without reading the subtitle line.
-            Text(
-                text = Formatters.relative(item.lastModified),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
-                maxLines = 1,
+        if (isVideo) {
+            // A play badge is what separates "photo of a screen" from
+            // "video" at a glance, without needing the filename.
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+                    .align(Alignment.Center)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
 
+        // Time stamp in the corner: the one detail that makes "recent"
+        // verifiable without opening anything.
         Text(
-            text = item.name,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = Formatters.relative(item.lastModified),
+            style = monoStyle(size = 12.sp, lineHeight = 16.sp),
+            color = Color.White,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 2.dp),
-        )
-        Text(
-            text = Formatters.bytes(item.sizeBytes),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 2.dp),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color.Black.copy(alpha = 0.5f))
+                .padding(horizontal = 4.dp, vertical = 1.dp),
         )
     }
 }

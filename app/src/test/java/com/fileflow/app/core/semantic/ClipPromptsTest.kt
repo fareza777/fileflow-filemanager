@@ -57,6 +57,31 @@ class ClipPromptsTest {
     }
 
     @Test
+    fun `everyday indonesian words become english prompts`() {
+        val chat = ClipPrompts.promptsFor("chat")
+        assertTrue("expected a conversation prompt in $chat", chat.any { it.contains("chat") || it.contains("conversation") })
+        assertFalse("the raw indonesian must not be what the model reads", chat.any { it == "chat" })
+
+        val sunset = ClipPrompts.promptsFor("senja")
+        assertTrue("expected a sunset prompt in $sunset", sunset.any { it.contains("sunset") })
+        assertFalse(sunset.any { it.contains("senja") })
+
+        val night = ClipPrompts.promptsFor("malam")
+        assertTrue("expected a night prompt in $night", night.any { it.contains("night") })
+        assertFalse(night.any { it.contains("malam") })
+    }
+
+    @Test
+    fun `a longer phrase still finds the hand-written prompt inside it`() {
+        val prompts = ClipPrompts.promptsFor("foto chat sama teman")
+        assertTrue(
+            "expected the chat prompts for a sentence containing it: $prompts",
+            prompts.any { it.contains("chat") || it.contains("conversation") },
+        )
+        assertFalse(prompts.any { it.contains("foto chat") })
+    }
+
+    @Test
     fun `an english query is passed through unharmed`() {
         val prompts = ClipPrompts.promptsFor("a red car on a road")
         assertTrue("the query itself must survive in $prompts", "a red car on a road" in prompts)

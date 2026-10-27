@@ -53,7 +53,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +65,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,14 +76,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fileflow.app.R
@@ -100,9 +104,12 @@ import com.fileflow.app.ui.components.EmptyState
 import com.fileflow.app.ui.components.FileActionSheet
 import com.fileflow.app.ui.components.FileRow
 import com.fileflow.app.ui.components.FileThumb
+import com.fileflow.app.ui.components.FilterTab
 import com.fileflow.app.ui.components.FolderPickerSheet
 import com.fileflow.app.ui.components.ProgressPanel
 import com.fileflow.app.ui.components.folderSubtitle
+import com.fileflow.app.ui.theme.LocalDockColors
+import com.fileflow.app.ui.theme.monoStyle
 import com.fileflow.app.domain.privacy.MetadataReport
 import com.fileflow.app.domain.privacy.MetadataStripper
 import com.fileflow.app.ui.util.FileIntents
@@ -250,7 +257,7 @@ fun BrowserScreen(
                         Box {
                             Column(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(4.dp))
                                     .clickable { showBreadcrumbs = true }
                                     .padding(vertical = 4.dp),
                             ) {
@@ -265,7 +272,7 @@ fun BrowserScreen(
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleLarge,
                                 )
                                 Text(
                                     text = if (state.loading) {
@@ -286,7 +293,7 @@ fun BrowserScreen(
                                             visibleItems.size,
                                         )
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = monoStyle(size = 13.sp, lineHeight = 17.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
@@ -406,6 +413,9 @@ fun BrowserScreen(
                             }
                         }
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
                 )
             }
         },
@@ -413,11 +423,18 @@ fun BrowserScreen(
             // No new folders inside an archive: a zip can be appended to, but not
             // by this screen, and a button that fails is worse than no button.
             if (!state.selectionMode && !state.restricted && !insideArchive) {
-                ExtendedFloatingActionButton(
+                FloatingActionButton(
                     onClick = { showNewFolder = true },
-                    icon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
-                    text = { Text(stringResource(R.string.browser_new_folder)) },
-                )
+                    shape = RoundedCornerShape(8.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(
+                        Icons.Filled.CreateNewFolder,
+                        contentDescription = stringResource(R.string.browser_new_folder),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         },
     ) { padding ->
@@ -458,9 +475,9 @@ fun BrowserScreen(
                     state.grid -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 108.dp),
                         state = gridState,
-                        contentPadding = PaddingValues(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         items(visibleItems, key = { it.path }) { item ->
                             GridTile(
@@ -487,8 +504,8 @@ fun BrowserScreen(
 
                     else -> LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         items(visibleItems, key = { it.path }) { item ->
                             FileRow(
@@ -843,19 +860,19 @@ private fun TypeFilterRow(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 20.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        FilterChip(
+        FilterTab(
+            label = stringResource(R.string.search_any),
             selected = selected == null,
             onClick = { onSelect(null) },
-            label = { Text(stringResource(R.string.search_any)) },
         )
         FileCategory.entries.filter { it != FileCategory.OTHER }.forEach { category ->
-            FilterChip(
+            FilterTab(
+                label = labelForCategory(category),
                 selected = selected == category,
                 onClick = { onSelect(if (selected == category) null else category) },
-                label = { Text(labelForCategory(category)) },
             )
         }
     }
@@ -976,18 +993,18 @@ private fun GridTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(
                 if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                    Color.Transparent
                 }
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(10.dp),
+            .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier.fillMaxWidth().aspectRatio(1f),
@@ -999,13 +1016,14 @@ private fun GridTile(
                 item = item,
                 enabled = thumbnails,
                 fill = true,
+                corner = 3,
             )
             if (selectionMode && selected) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(20.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(9.dp))
                         .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1013,7 +1031,7 @@ private fun GridTile(
                         Icons.Filled.Check,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(12.dp),
                     )
                 }
             }
@@ -1028,7 +1046,7 @@ private fun GridTile(
         if (!item.isDirectory) {
             Text(
                 text = Formatters.bytes(item.sizeBytes),
-                style = MaterialTheme.typography.labelSmall,
+                style = monoStyle(size = 12.sp, lineHeight = 16.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1043,13 +1061,14 @@ private fun PasteBar(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dock = LocalDockColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(12.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.inverseSurface)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(dock.background)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1058,11 +1077,21 @@ private fun PasteBar(
                 count,
             ),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.inverseOnSurface,
+            color = dock.content,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onClear) { Text(stringResource(R.string.action_cancel)) }
-        TextButton(onClick = onPaste) { Text(stringResource(R.string.action_paste)) }
+        TextButton(
+            onClick = onClear,
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                contentColor = dock.muted,
+            ),
+        ) { Text(stringResource(R.string.action_cancel)) }
+        TextButton(
+            onClick = onPaste,
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                contentColor = dock.content,
+            ),
+        ) { Text(stringResource(R.string.action_paste), fontWeight = FontWeight.Medium) }
     }
 }
 
