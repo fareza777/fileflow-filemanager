@@ -12,9 +12,9 @@ import com.fileflow.app.R
  * store listing — AdMob's own policy and the Play data-safety rules both expect
  * a user to be able to find it without going back to the store.
  *
- * Replace this with the URL you host docs/privacy-policy.md at before release.
+ * Hosted from docs/privacy-policy.md (GitHub Pages, fareza777.github.io).
  */
-const val PRIVACY_POLICY_URL = "https://example.com/fileflow/privacy"
+const val PRIVACY_POLICY_URL = "https://fareza777.github.io/fileflow/privacy-policy.html"
 
 object AppLinks {
 
