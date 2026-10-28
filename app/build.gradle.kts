@@ -60,6 +60,26 @@ fun adId(key: String, testDefault: String): String =
 val admobAppId = adId("admob.appId", "ca-app-pub-3940256099942544~3347511713")
 val admobBannerId = adId("admob.bannerUnitId", "ca-app-pub-3940256099942544/6300978111")
 
+// The real AdMob ids live only in local.properties (gitignored), never in the
+// repository. A store build is made with `-PrequireRealAds`
+// (`gradlew bundleRelease -PrequireRealAds`), which refuses to produce a bundle
+// that still carries Google's sample ids: shipping those earns nothing and
+// leaves the live ad units unused. A plain `bundleRelease` still works with the
+// test ids, so a clean clone can prove the release configuration compiles.
+gradle.taskGraph.whenReady {
+    val wantsRelease = allTasks.any {
+        it.name == "assembleRelease" || it.name == "bundleRelease"
+    }
+    val usesSampleIds = admobAppId.contains("3940256099942544") ||
+        admobBannerId.contains("3940256099942544")
+    if (wantsRelease && project.hasProperty("requireRealAds") && usesSampleIds) {
+        throw GradleException(
+            "-PrequireRealAds was given but admob.appId / admob.bannerUnitId in " +
+                "local.properties are missing or still Google's sample ids."
+        )
+    }
+}
+
 android {
     namespace = "com.fileflow.app"
     compileSdk = 36
@@ -190,6 +210,9 @@ dependencies {
 
     implementation(libs.play.services.ads)
     implementation(libs.user.messaging.platform)
+
+    // Google Play Billing: the one-time "Remove ads" product.
+    implementation(libs.play.billing)
 
     // Reading photos and finding them by what is in them. Both are the
     // *unbundled* ML Kit libraries: they add about 460 KB to the APK and fetch

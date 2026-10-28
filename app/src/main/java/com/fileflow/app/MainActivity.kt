@@ -20,6 +20,15 @@ import com.fileflow.app.data.prefs.ThemeMode
 import com.fileflow.app.ui.AppRoot
 import com.fileflow.app.ui.RootViewModel
 import com.fileflow.app.ui.components.AdsConsent
+import com.fileflow.app.ui.components.messageRes
+import com.fileflow.app.core.billing.BillingManager
+import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.fileflow.app.ui.theme.FileFlowTheme
 import com.fileflow.app.ui.theme.TypefaceProvider
 import com.fileflow.app.ui.util.LocalUserSettings
@@ -32,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private val rootViewModel: RootViewModel by viewModels()
 
     @Inject lateinit var typefaces: TypefaceProvider
+    @Inject lateinit var billing: BillingManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -43,8 +53,22 @@ class MainActivity : ComponentActivity() {
         typefaces.warmUp()
 
         // Consent is gathered once, on the first launch, and never blocks the
-        // UI: the app is fully usable with ads switched off.
-        AdsConsent.ensureConsent(this) { }
+        // UI: the app is fully usable with ads switched off. Someone who has
+        // removed ads gets neither the consent form nor the ad SDK, so this
+        // waits for the stored purchase answer (a local read, not the network).
+        lifecycleScope.launch {
+            val removed = billing.adsRemoved.filterNotNull().first()
+            if (!removed) AdsConsent.ensureConsent(this@MainActivity) { }
+        }
+
+        // Purchase outcomes are shown once, here, not by every screen.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                billing.events.collect { event ->
+                    Toast.makeText(this@MainActivity, event.messageRes(), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
 
         setContent {
             val settings by rootViewModel.settings.collectAsStateWithLifecycle()
@@ -78,6 +102,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Startup and every return to the app: the purchase may have been made,
+        // refunded or restored on another device in the meantime.
+        billing.refresh()
     }
 
     /**

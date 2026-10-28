@@ -10,19 +10,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fileflow.app.BuildConfig
 import com.fileflow.app.R
+import com.fileflow.app.core.billing.EntitlementLogic
 import com.fileflow.app.ui.theme.monoStyle
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentInformation.PrivacyOptionsRequirementStatus
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 
@@ -31,6 +37,9 @@ import com.google.android.ump.UserMessagingPlatform
  * it has to be resilient: an ad SDK problem must never stop someone from
  * managing their files. Every call here is wrapped, so failure means "no ads"
  * rather than "crash".
+ *
+ * Nothing here is called for someone who removed ads: MainActivity checks the
+ * entitlement first, so neither UMP nor the Mobile Ads SDK is started.
  */
 object AdsConsent {
 
@@ -41,8 +50,17 @@ object AdsConsent {
      */
     val adsAllowed = androidx.compose.runtime.mutableStateOf(false)
 
+    /**
+     * Whether Google requires a "privacy options" entry point for this user
+     * (EEA, UK and some US states). Only then does Settings show the row.
+     */
+    val privacyOptionsRequired = androidx.compose.runtime.mutableStateOf(false)
+
     @Volatile
     private var initialized = false
+
+    @Volatile
+    private var sdkInitialized = false
 
     fun ensureConsent(activity: Activity, onReady: () -> Unit) {
         if (initialized) {
@@ -54,7 +72,7 @@ object AdsConsent {
         }.getOrNull() ?: run {
             // No consent information means no consent, so no ads. This branch
             // used to set the flag to true, which served personalised ads in
-            // the EEA with nothing recorded — the opposite of what the comment
+            // the EEA with nothing recorded - the opposite of what the comment
             // above promises, and a direct breach of the UMP requirements.
             initialized = true
             adsAllowed.value = false
@@ -69,6 +87,15 @@ object AdsConsent {
         fun finish() {
             initialized = true
             adsAllowed.value = runCatching { information.canRequestAds() }.getOrDefault(false)
+            privacyOptionsRequired.value = runCatching {
+                information.privacyOptionsRequirementStatus ==
+                    PrivacyOptionsRequirementStatus.REQUIRED
+            }.getOrDefault(false)
+            // The SDK is started only once ads are allowed.
+            if (adsAllowed.value && !sdkInitialized) {
+                sdkInitialized = true
+                runCatching { MobileAds.initialize(activity.applicationContext) { } }
+            }
             onReady()
         }
 
@@ -95,7 +122,12 @@ object AdsConsent {
     /** Needed by the "privacy options" entry point required in some regions. */
     fun showPrivacyOptions(activity: Activity) {
         runCatching {
-            UserMessagingPlatform.showPrivacyOptionsForm(activity) { }
+            UserMessagingPlatform.showPrivacyOptionsForm(activity) {
+                // The choice may have changed what can be requested.
+                adsAllowed.value = runCatching {
+                    UserMessagingPlatform.getConsentInformation(activity).canRequestAds()
+                }.getOrDefault(false)
+            }
         }
     }
 
@@ -109,16 +141,24 @@ object AdsConsent {
 }
 
 /**
- * The single banner slot. Placement belongs to the caller — this exists so no
+ * The single banner slot. Placement belongs to the caller - this exists so no
  * screen ever talks to the ad SDK directly. It renders nothing until consent
- * allows a request.
+ * allows a request, and nothing at all once ads are removed.
  *
  * The creative is a white rectangle, so it is framed as a labelled sponsored
  * strip instead of dropped raw onto the canvas.
  */
 @Composable
-fun AdBanner(modifier: Modifier = Modifier) {
-    if (!AdsConsent.adsAllowed.value) return
+fun AdBanner(
+    modifier: Modifier = Modifier,
+    showRemoveLink: Boolean = true,
+    viewModel: AdsViewModel = hiltViewModel(),
+) {
+    // Ads need both answers: not purchased (null = not known yet = no ad) and
+    // consent. When either is missing nothing is composed, so no AdView exists
+    // and no request is made.
+    val adsRemoved by viewModel.adsRemoved.collectAsStateWithLifecycle()
+    if (!EntitlementLogic.mayRequestAds(adsRemoved, AdsConsent.adsAllowed.value)) return
     Column(modifier = modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             text = stringResource(R.string.ad_label).uppercase(),
@@ -139,6 +179,7 @@ fun AdBanner(modifier: Modifier = Modifier) {
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth(),
+                onRelease = { it.destroy() },
                 factory = { context ->
                     AdView(context).apply {
                         // The banner's own size, not a fixed height: AdMob serves
@@ -152,5 +193,6 @@ fun AdBanner(modifier: Modifier = Modifier) {
                 },
             )
         }
+        if (showRemoveLink) RemoveAdsLink(viewModel)
     }
 }

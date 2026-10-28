@@ -884,7 +884,7 @@
     <!-- About -->
     <string name="about_title">About FileFlow</string>
     <string name="about_tagline">A file manager that keeps itself tidy.</string>
-    <string name="about_body">FileFlow is built for people whose Downloads folder has become a jungle. Browse and move files the normal way, or write rules once and let the app keep everything in its place — with a preview before anything moves, a full log, and one-tap undo.\n\nEverything happens on your device. There is no account, no server, and no upload. The only network traffic is advertising, which never appears while you are browsing your files.</string>
+    <string name="about_body">FileFlow is built for people whose Downloads folder has become a jungle. Browse and move files the normal way, or write rules once and let the app keep everything in its place — with a preview before anything moves, a full log, and one-tap undo.\n\nEverything happens on your device. There is no account, no server, and no upload. The only network traffic is what you start yourself (model download, remote storage, transfer to PC), the ads, and Google Play for the optional Remove ads purchase. Ads never appear while you are browsing your files.</string>
     <string name="about_permissions">Permissions explained</string>
     <string name="about_open_source">Built with Jetpack Compose</string>
 
@@ -1039,4 +1039,25 @@
     <string name="settings_privacy_summary">Notifications, ad choices and privacy policy</string>
     <string name="settings_expanded">Expanded</string>
     <string name="settings_collapsed">Collapsed</string>
+
+    <!-- Remove ads (Google Play Billing, one-time purchase) -->
+    <string name="remove_ads_title">Remove ads</string>
+    <string name="remove_ads_summary">One-time purchase, no subscription</string>
+    <string name="remove_ads_summary_price">One-time purchase · %1$s</string>
+    <string name="remove_ads_summary_done">Ads removed. Thank you!</string>
+    <string name="remove_ads_desc">Pay once, never see a banner again. No subscription. The payment is handled by Google Play; FileFlow never sees your card or payment details.</string>
+    <string name="remove_ads_button">Remove ads</string>
+    <string name="remove_ads_button_price">Remove ads – %1$s</string>
+    <string name="remove_ads_link">Remove ads</string>
+    <string name="remove_ads_link_price">Remove ads – %1$s</string>
+    <string name="remove_ads_restore">Restore purchases</string>
+    <string name="remove_ads_done">Ads are removed on this device. Thank you for supporting FileFlow!</string>
+    <string name="settings_ads_desc_removed">Ads are removed. Nothing is requested from any ad network.</string>
+    <string name="billing_purchased">Thank you! Ads are removed.</string>
+    <string name="billing_pending">Your purchase is pending. Ads go away as soon as Google Play confirms the payment.</string>
+    <string name="billing_cancelled">Purchase cancelled.</string>
+    <string name="billing_unavailable">Google Play purchases are not available right now. Every file feature still works.</string>
+    <string name="billing_error">The purchase could not be completed. Please try again later.</string>
+    <string name="billing_restored">Purchase restored. Ads are removed.</string>
+    <string name="billing_nothing_to_restore">No earlier purchase was found for this Google account.</string>
 </resources>

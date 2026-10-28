@@ -876,7 +876,7 @@
     <!-- Tentang -->
     <string name="about_title">Tentang FileFlow</string>
     <string name="about_tagline">File manager yang merapikan dirinya sendiri.</string>
-    <string name="about_body">FileFlow dibuat untuk kamu yang folder Download-nya sudah jadi hutan. Jelajahi dan pindahkan file seperti biasa, atau tulis aturan sekali lalu biarkan aplikasi yang menjaga semuanya tetap rapi — dengan pratinjau sebelum apa pun dipindahkan, catatan lengkap, dan pembatalan sekali sentuh.\n\nSemua terjadi di HP-mu. Tidak ada akun, tidak ada server, tidak ada unggahan. Satu-satunya lalu lintas internet adalah iklan, dan iklan tidak pernah muncul saat kamu sedang menjelajah file.</string>
+    <string name="about_body">FileFlow dibuat untuk kamu yang folder Download-nya sudah jadi hutan. Jelajahi dan pindahkan file seperti biasa, atau tulis aturan sekali lalu biarkan aplikasi yang menjaga semuanya tetap rapi — dengan pratinjau sebelum apa pun dipindahkan, catatan lengkap, dan pembatalan sekali sentuh.\n\nSemua terjadi di HP-mu. Tidak ada akun, tidak ada server, tidak ada unggahan. Lalu lintas internet hanya berasal dari fitur yang kamu jalankan sendiri (unduh model, penyimpanan jarak jauh, transfer ke PC), iklan, dan Google Play untuk pembelian Hapus iklan yang opsional. Iklan tidak pernah muncul saat kamu sedang menjelajah file.</string>
     <string name="about_permissions">Penjelasan izin</string>
     <string name="about_open_source">Dibuat dengan Jetpack Compose</string>
 
@@ -1019,4 +1019,25 @@
     <string name="settings_privacy_summary">Notifikasi, pilihan iklan, dan kebijakan privasi</string>
     <string name="settings_expanded">Terbuka</string>
     <string name="settings_collapsed">Tertutup</string>
+
+    <!-- Hapus iklan (Google Play Billing, pembelian sekali bayar) -->
+    <string name="remove_ads_title">Hapus iklan</string>
+    <string name="remove_ads_summary">Sekali bayar, tanpa langganan</string>
+    <string name="remove_ads_summary_price">Sekali bayar · %1$s</string>
+    <string name="remove_ads_summary_done">Iklan dihapus. Terima kasih!</string>
+    <string name="remove_ads_desc">Bayar sekali, tidak ada banner lagi. Tanpa langganan. Pembayaran diproses oleh Google Play; FileFlow tidak pernah melihat kartu atau data pembayaranmu.</string>
+    <string name="remove_ads_button">Hapus iklan</string>
+    <string name="remove_ads_button_price">Hapus iklan – %1$s</string>
+    <string name="remove_ads_link">Hapus iklan</string>
+    <string name="remove_ads_link_price">Hapus iklan – %1$s</string>
+    <string name="remove_ads_restore">Pulihkan pembelian</string>
+    <string name="remove_ads_done">Iklan sudah dihapus di perangkat ini. Terima kasih sudah mendukung FileFlow!</string>
+    <string name="settings_ads_desc_removed">Iklan dihapus. Tidak ada permintaan ke jaringan iklan mana pun.</string>
+    <string name="billing_purchased">Terima kasih! Iklan dihapus.</string>
+    <string name="billing_pending">Pembelianmu sedang menunggu. Iklan hilang begitu Google Play mengonfirmasi pembayaran.</string>
+    <string name="billing_cancelled">Pembelian dibatalkan.</string>
+    <string name="billing_unavailable">Pembelian lewat Google Play belum tersedia sekarang. Semua fitur file tetap berfungsi.</string>
+    <string name="billing_error">Pembelian tidak dapat diselesaikan. Coba lagi nanti.</string>
+    <string name="billing_restored">Pembelian dipulihkan. Iklan dihapus.</string>
+    <string name="billing_nothing_to_restore">Tidak ditemukan pembelian sebelumnya untuk akun Google ini.</string>
 </resources>

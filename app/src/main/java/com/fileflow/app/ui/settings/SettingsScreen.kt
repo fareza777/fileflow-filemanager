@@ -85,7 +85,10 @@ import com.fileflow.app.data.prefs.ThemeMode
 import com.fileflow.app.data.prefs.UserSettings
 import com.fileflow.app.data.repo.FileIndexRepository
 import com.fileflow.app.ui.components.InlineAction
+import androidx.compose.material.icons.filled.Block
 import com.fileflow.app.ui.components.AdBanner
+import com.fileflow.app.ui.components.AdsViewModel
+import com.fileflow.app.ui.components.RemoveAdsSection
 import com.fileflow.app.ui.components.AdsConsent
 import com.fileflow.app.ui.components.ConfirmDialog
 import com.fileflow.app.ui.theme.PaletteColors
@@ -225,6 +228,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val activity = context as? Activity
     val hasAccess = com.fileflow.app.ui.rememberStorageAccess()
+    val adsViewModel: AdsViewModel = hiltViewModel()
+    val adsRemoved by adsViewModel.adsRemoved.collectAsStateWithLifecycle()
+    val billingState by adsViewModel.billingState.collectAsStateWithLifecycle()
     var retention by remember(state.settings.trashRetentionDays) {
         mutableFloatStateOf(state.settings.trashRetentionDays.toFloat())
     }
@@ -481,6 +487,21 @@ fun SettingsScreen(
 
             item {
                 MenuCard(
+                    title = stringResource(R.string.remove_ads_title),
+                    icon = Icons.Filled.Block,
+                    summary = when {
+                        adsRemoved == true -> stringResource(R.string.remove_ads_summary_done)
+                        billingState.price != null ->
+                            stringResource(R.string.remove_ads_summary_price, billingState.price ?: "")
+                        else -> stringResource(R.string.remove_ads_summary)
+                    },
+                ) {
+                    RemoveAdsSection(adsViewModel)
+                }
+            }
+
+            item {
+                MenuCard(
                     title = stringResource(R.string.settings_privacy),
                     icon = Icons.Filled.PrivacyTip,
                     summary = stringResource(R.string.settings_privacy_summary),
@@ -508,13 +529,20 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = stringResource(R.string.settings_ads_desc),
+                            text = stringResource(
+                                if (adsRemoved == true) R.string.settings_ads_desc_removed
+                                else R.string.settings_ads_desc
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         // Google requires a way to change or withdraw ad consent
-                        // wherever ads are served; this is that way.
-                        if (activity != null) {
+                        // wherever ads are served and the user's region requires
+                        // the entry point; this is that way. With ads removed
+                        // there is nothing to choose.
+                        if (activity != null && adsRemoved == false &&
+                            AdsConsent.privacyOptionsRequired.value
+                        ) {
                             LinkRow(
                                 label = stringResource(R.string.settings_ad_choices),
                                 onClick = { AdsConsent.showPrivacyOptions(activity) },
@@ -567,7 +595,7 @@ fun SettingsScreen(
                 }
             }
 
-            item { AdBanner() }
+            item { AdBanner(showRemoveLink = false) }
             item { Spacer(Modifier.size(16.dp)) }
         }
     }

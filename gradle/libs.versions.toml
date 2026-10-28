@@ -16,6 +16,9 @@ datastore = "1.1.1"
 splashscreen = "1.0.1"
 playServicesAds = "24.5.0"
 userMessagingPlatform = "3.1.0"
+# 8.0.0 on purpose: 8.1+ ship Kotlin 2.2 metadata and pull kotlin-stdlib 2.2, which this
+# project (Kotlin 2.0.21) cannot compile against. 8.0.0 meets Play's PBL 8 requirement.
+billing = "8.0.0"
 coil = "2.7.0"
 serialization = "1.7.3"
 okhttp = "4.12.0"
@@ -61,6 +64,7 @@ androidx-datastore-preferences = { group = "androidx.datastore", name = "datasto
 androidx-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
 user-messaging-platform = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "userMessagingPlatform" }
+play-billing = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 coil-video = { group = "io.coil-kt", name = "coil-video", version.ref = "coil" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
