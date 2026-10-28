@@ -65,7 +65,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.fileflow.app"
+        // The namespace (R class, Kotlin packages) stays com.fileflow.app; only the
+        // Play-facing application id differs, because com.fileflow.app is taken on
+        // Google Play by another developer.
+        applicationId = "com.f7developer.fileflow"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
