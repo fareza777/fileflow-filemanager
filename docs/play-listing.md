@@ -170,7 +170,7 @@ a utility that happens to touch storage as a side effect.
 
 FileFlow performs no data collection and sends nothing to the developer. All
 file processing happens on the device. Network traffic is limited to Google
-AdMob for the banner ads, model downloads the user starts, remote storage the
+AdMob for the banner ads, Google Play Billing for the optional Remove ads purchase, model downloads the user starts, remote storage the
 user configures, and the local transfer server the user starts.
 
 The app also declares READ_EXTERNAL_STORAGE with maxSdkVersion 32 and
@@ -186,27 +186,37 @@ transfer server, model download and photo reading.
 
 ### Does your app collect or share any of the required user data types?
 
-**No.**
+**Yes - only through the Google AdMob SDK.** The developer's own code collects
+nothing, but Play requires SDK-collected data to be declared. Follow Google's
+"AdMob data disclosure" guidance and declare, for **Advertising or marketing**
+(and analytics/fraud prevention where the form offers it), as **collected and
+shared** with Google, not optional to the SDK, not encrypted-in-transit N/A
+(Google transmits over HTTPS):
 
-Every category → *No data collected*.
+- Location > Approximate location
+- App info and performance > Crash logs, Diagnostics
+- Device or other IDs (advertising ID)
+- App activity > App interactions (ad interaction)
+
+Everything else - files, photos, personal info, contacts, financial info -
+is **not collected**. The Remove ads purchase is processed by Google Play;
+the app receives no payment details, so Financial info stays "not collected".
 
 Note in the "Additional information" box:
 
 ```
-FileFlow does not collect or share user data. All file indexing, rule execution
-and history are stored locally in a private app database and are removed when
-the app is uninstalled. The app has no backend and no analytics SDK.
-
-Ads are served by Google AdMob. Google may process device and ad-interaction
-data under its own privacy policy; this data is not received by the developer.
+FileFlow has no account, backend or analytics, and never uploads your files.
+The free version shows banner ads served by Google AdMob, which may process
+device and ad-interaction data under Google's privacy policy (consent is asked
+through Google's UMP where required). An optional one-time in-app purchase
+removes ads and is handled entirely by Google Play.
 ```
-
 ### Other answers
 
 | Question | Answer |
 | --- | --- |
-| Is all of the user data encrypted in transit? | Not applicable — no user data is collected or shared by the developer. Network traffic is limited to ads, model downloads, remote storage the user configures, and the user's local transfer server. |
-| Do you provide a way for users to request that their data is deleted? | Not applicable — no data is collected. Uninstalling the app deletes all app-private data; FileFlow Trash is a folder on the user's own storage and can be emptied from the app. |
+| Is all of the user data encrypted in transit? | Yes for ad/billing traffic (HTTPS to Google). Not applicable to the developer: no user data is collected or shared by the developer. — no user data is collected or shared by the developer. Network traffic is limited to ads, model downloads, remote storage the user configures, and the user's local transfer server. |
+| Do you provide a way for users to request that their data is deleted? | Yes/Not applicable - the developer holds no data (contact fajar.mreza@gmail.com for any request) — no data is collected. Uninstalling the app deletes all app-private data; FileFlow Trash is a folder on the user's own storage and can be emptied from the app. |
 | Has your app been independently validated against a security standard? | No |
 
 ---
@@ -229,6 +239,8 @@ Expected outcome: **Everyone / Rated 3+**.
 
 - Contains ads: **Yes**
 - Ad SDK: Google AdMob (banner only)
+- In-app products: one non-consumable "remove_ads" (Play Billing, $4.99 base price set in Play Console); removes the banner ads on every screen.
+- Application id: com.f7developer.fileflow. Privacy policy: https://fareza777.github.io/fileflow/privacy-policy.html
 - Placement: Home, Tools and Settings screens. No ads during file browsing,
   search, previews, or any full-screen task.
 
