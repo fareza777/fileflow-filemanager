@@ -110,6 +110,7 @@ class CompressViewModel @Inject constructor(
     private val actions: FileActionsRepository,
     private val operationRunner: OperationRunner,
     private val handoff: SelectionHandoff,
+    private val adMoments: com.fileflow.app.core.ads.AdMoments,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CompressState())
@@ -236,6 +237,8 @@ class CompressViewModel @Inject constructor(
                     UiMessage.Info("Created ${Paths.nameOf(destination.orEmpty())}")
                 )
                 openFolder(current.folder)
+                // Finished successfully: a candidate moment for an interstitial.
+                adMoments.operationSucceeded()
             } catch (_: CancellationException) {
                 _state.update { it.copy(working = false) }
             } catch (error: Throwable) {

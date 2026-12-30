@@ -22,6 +22,8 @@ import com.fileflow.app.ui.RootViewModel
 import com.fileflow.app.ui.components.AdsConsent
 import com.fileflow.app.ui.components.messageRes
 import com.fileflow.app.core.billing.BillingManager
+import com.fileflow.app.core.ads.AdMoments
+import com.fileflow.app.core.ads.InterstitialAdManager
 import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -42,6 +44,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var typefaces: TypefaceProvider
     @Inject lateinit var billing: BillingManager
+    @Inject lateinit var adMoments: AdMoments
+    @Inject lateinit var interstitialAds: InterstitialAdManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -59,6 +63,15 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val removed = billing.adsRemoved.filterNotNull().first()
             if (!removed) AdsConsent.ensureConsent(this@MainActivity) { }
+        }
+
+        // Interstitials are only ever offered here, while this activity is in
+        // the foreground, and only after a user-initiated operation succeeded.
+        // The manager applies the frequency rules and the ad gate.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                adMoments.moments.collect { interstitialAds.onOperationSucceeded(this@MainActivity) }
+            }
         }
 
         // Purchase outcomes are shown once, here, not by every screen.

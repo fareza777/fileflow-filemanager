@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,6 +26,7 @@ class EntitlementStore @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val adsRemovedKey = booleanPreferencesKey("ads_removed")
+    private val adFreeUntilKey = longPreferencesKey("ad_free_until")
 
     /** Emits the stored answer; a read failure is treated as "not purchased". */
     val adsRemoved: Flow<Boolean> = context.entitlementStore.data
@@ -33,5 +35,14 @@ class EntitlementStore @Inject constructor(
 
     suspend fun setAdsRemoved(value: Boolean) {
         runCatching { context.entitlementStore.edit { it[adsRemovedKey] = value } }
+    }
+
+    /** Epoch ms until which a rewarded ad keeps ads hidden; 0 when none was earned. */
+    val adFreeUntil: Flow<Long> = context.entitlementStore.data
+        .map { it[adFreeUntilKey] ?: 0L }
+        .catch { emit(0L) }
+
+    suspend fun setAdFreeUntil(value: Long) {
+        runCatching { context.entitlementStore.edit { it[adFreeUntilKey] = value } }
     }
 }

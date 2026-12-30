@@ -59,6 +59,8 @@ fun adId(key: String, testDefault: String): String =
 
 val admobAppId = adId("admob.appId", "ca-app-pub-3940256099942544~3347511713")
 val admobBannerId = adId("admob.bannerUnitId", "ca-app-pub-3940256099942544/6300978111")
+val admobInterstitialId = adId("admob.interstitialUnitId", "ca-app-pub-3940256099942544/1033173712")
+val admobRewardedId = adId("admob.rewardedUnitId", "ca-app-pub-3940256099942544/5224354917")
 
 // The real AdMob ids live only in local.properties (gitignored), never in the
 // repository. A store build is made with `-PrequireRealAds`
@@ -71,10 +73,12 @@ gradle.taskGraph.whenReady {
         it.name == "assembleRelease" || it.name == "bundleRelease"
     }
     val usesSampleIds = admobAppId.contains("3940256099942544") ||
-        admobBannerId.contains("3940256099942544")
+        admobBannerId.contains("3940256099942544") ||
+        admobInterstitialId.contains("3940256099942544") ||
+        admobRewardedId.contains("3940256099942544")
     if (wantsRelease && project.hasProperty("requireRealAds") && usesSampleIds) {
         throw GradleException(
-            "-PrequireRealAds was given but admob.appId / admob.bannerUnitId in " +
+            "-PrequireRealAds was given but admob.appId / admob.bannerUnitId / admob.interstitialUnitId / admob.rewardedUnitId in " +
                 "local.properties are missing or still Google's sample ids."
         )
     }
@@ -91,11 +95,13 @@ android {
         applicationId = "com.f7developer.fileflow"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
         manifestPlaceholders["admobAppId"] = admobAppId
         buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$admobBannerId\"")
+        buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"$admobInterstitialId\"")
+        buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"$admobRewardedId\"")
         buildConfigField(
             "boolean", "ADMOB_TEST_IDS", admobAppId.contains("3940256099942544").toString()
         )
@@ -123,6 +129,14 @@ android {
             buildConfigField(
                 "String", "ADMOB_BANNER_UNIT_ID",
                 "\"ca-app-pub-3940256099942544/6300978111\"",
+            )
+            buildConfigField(
+                "String", "ADMOB_INTERSTITIAL_UNIT_ID",
+                "\"ca-app-pub-3940256099942544/1033173712\"",
+            )
+            buildConfigField(
+                "String", "ADMOB_REWARDED_UNIT_ID",
+                "\"ca-app-pub-3940256099942544/5224354917\"",
             )
             buildConfigField("boolean", "ADMOB_TEST_IDS", "true")
         }

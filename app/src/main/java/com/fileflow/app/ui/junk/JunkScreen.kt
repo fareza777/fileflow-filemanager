@@ -112,6 +112,7 @@ class JunkViewModel @Inject constructor(
     private val finder: JunkFinder,
     private val actions: FileActionsRepository,
     private val operationRunner: OperationRunner,
+    private val adMoments: com.fileflow.app.core.ads.AdMoments,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(JunkState())
@@ -183,6 +184,7 @@ class JunkViewModel @Inject constructor(
                 _state.update { it.copy(working = false) }
                 val done = report
                 if (done != null) {
+                    if (done.succeeded > 0) adMoments.operationSucceeded()
                     _messages.send(
                         UiMessage.Done(
                             "${done.succeeded} items cleaned",

@@ -170,7 +170,7 @@ a utility that happens to touch storage as a side effect.
 
 FileFlow performs no data collection and sends nothing to the developer. All
 file processing happens on the device. Network traffic is limited to Google
-AdMob for the banner ads, Google Play Billing for the optional Remove ads purchase, model downloads the user starts, remote storage the
+AdMob for the ads (banner, interstitial, optional rewarded), Google Play Billing for the optional Remove ads purchase, model downloads the user starts, remote storage the
 user configures, and the local transfer server the user starts.
 
 The app also declares READ_EXTERNAL_STORAGE with maxSdkVersion 32 and
@@ -206,7 +206,7 @@ Note in the "Additional information" box:
 
 ```
 FileFlow has no account, backend or analytics, and never uploads your files.
-The free version shows banner ads served by Google AdMob, which may process
+The free version shows ads served by Google AdMob, which may process
 device and ad-interaction data under Google's privacy policy (consent is asked
 through Google's UMP where required). An optional one-time in-app purchase
 removes ads and is handled entirely by Google Play.
@@ -238,8 +238,8 @@ Expected outcome: **Everyone / Rated 3+**.
 ## 5. Ads declaration
 
 - Contains ads: **Yes**
-- Ad SDK: Google AdMob (banner only)
-- In-app products: one non-consumable "remove_ads" (Play Billing, $4.99 base price set in Play Console); removes the banner ads on every screen.
+- Ad SDK: Google AdMob (banner, interstitial after completed operations, optional rewarded ad for 1 hour ad-free)
+- In-app products: one non-consumable "remove_ads" (Play Billing, $4.99 base price set in Play Console); removes all ads (banner, interstitial and rewarded offer).
 - Application id: com.f7developer.fileflow. Privacy policy: https://fareza777.github.io/fileflow/privacy-policy.html
 - Placement: Home, Tools and Settings screens. No ads during file browsing,
   search, previews, or any full-screen task.
@@ -252,7 +252,7 @@ Expected outcome: **Everyone / Rated 3+**.
       (losing them means you cannot publish updates without Play App Signing
       support)
 - [ ] Real AdMob app ID and banner unit ID pasted into `local.properties`
-      (`admob.appId`, `admob.bannerUnitId`)
+      (`admob.appId`, `admob.bannerUnitId`, `admob.interstitialUnitId`, `admob.rewardedUnitId`)
 - [ ] Privacy policy hosted at a public URL, and that URL entered in App content
 - [ ] Support email set on the store listing
 - [ ] `docs/play/play-icon-512.png` uploaded as the app icon

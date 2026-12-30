@@ -21,7 +21,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fileflow.app.BuildConfig
 import com.fileflow.app.R
+import com.fileflow.app.core.ads.AdsEntryPoint
 import com.fileflow.app.core.billing.EntitlementLogic
+import dagger.hilt.android.EntryPointAccessors
 import com.fileflow.app.ui.theme.monoStyle
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -92,10 +94,7 @@ object AdsConsent {
                     PrivacyOptionsRequirementStatus.REQUIRED
             }.getOrDefault(false)
             // The SDK is started only once ads are allowed.
-            if (adsAllowed.value && !sdkInitialized) {
-                sdkInitialized = true
-                runCatching { MobileAds.initialize(activity.applicationContext) { } }
-            }
+            if (adsAllowed.value) startSdk(activity)
             onReady()
         }
 
@@ -127,8 +126,34 @@ object AdsConsent {
                 adsAllowed.value = runCatching {
                     UserMessagingPlatform.getConsentInformation(activity).canRequestAds()
                 }.getOrDefault(false)
+                // Consent may have just been given: start the SDK and preload.
+                if (adsAllowed.value) startSdk(activity)
             }
         }
+    }
+
+    /**
+     * Starts Mobile Ads once, then lets the interstitial and rewarded managers
+     * preload. Both are told only after initialization and only while consent
+     * allows requests; they check the purchase and the ad-free hour themselves.
+     */
+    private fun startSdk(activity: Activity) {
+        val appContext = activity.applicationContext
+        val preload = {
+            runCatching {
+                val entry = EntryPointAccessors.fromApplication(appContext, AdsEntryPoint::class.java)
+                entry.interstitialAdManager().onSdkReady()
+                entry.rewardedAdManager().onSdkReady()
+            }
+            Unit
+        }
+        if (sdkInitialized) {
+            preload()
+            return
+        }
+        sdkInitialized = true
+        runCatching { MobileAds.initialize(appContext) { preload() } }
+            .onFailure { sdkInitialized = false }
     }
 
     fun reset(activity: Activity) {
@@ -158,7 +183,11 @@ fun AdBanner(
     // consent. When either is missing nothing is composed, so no AdView exists
     // and no request is made.
     val adsRemoved by viewModel.adsRemoved.collectAsStateWithLifecycle()
-    if (!EntitlementLogic.mayRequestAds(adsRemoved, AdsConsent.adsAllowed.value)) return
+    val adFreeUntil by viewModel.adFreeUntil.collectAsStateWithLifecycle()
+    // Re-checks the clock so the banner comes back by itself when a rewarded
+    // ad-free hour ends, without waiting for the next recomposition.
+    val now = rememberAdGateNow(adFreeUntil)
+    if (!EntitlementLogic.mayRequestAds(adsRemoved, AdsConsent.adsAllowed.value, adFreeUntil, now)) return
     Column(modifier = modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             text = stringResource(R.string.ad_label).uppercase(),

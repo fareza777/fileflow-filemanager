@@ -107,6 +107,7 @@ class DuplicatesViewModel @Inject constructor(
     private val finder: DuplicateFinder,
     private val actions: FileActionsRepository,
     private val operationRunner: OperationRunner,
+    private val adMoments: com.fileflow.app.core.ads.AdMoments,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DuplicatesState())
@@ -186,6 +187,7 @@ class DuplicatesViewModel @Inject constructor(
                 }
                 val done = report
                 if (done != null) {
+                    if (done.succeeded > 0) adMoments.operationSucceeded()
                     _messages.send(
                         UiMessage.Done(
                             "${done.succeeded} files removed",

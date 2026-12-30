@@ -48,5 +48,23 @@ object EntitlementLogic {
 
     /** Ads need an answer on both questions; "unknown" never shows an ad. */
     fun mayRequestAds(adsRemoved: Boolean?, consentAllows: Boolean): Boolean =
-        adsRemoved == false && consentAllows
+        mayRequestAds(adsRemoved, consentAllows, adFreeUntilMs = 0L, nowMs = 0L)
+
+    /**
+     * As above, and also false while a rewarded "1 hour ad-free" is running:
+     * [adFreeUntilMs] is the epoch millisecond the reward ends (0 = none).
+     */
+    fun mayRequestAds(
+        adsRemoved: Boolean?,
+        consentAllows: Boolean,
+        adFreeUntilMs: Long,
+        nowMs: Long,
+    ): Boolean =
+        adsRemoved == false && consentAllows && nowMs >= adFreeUntilMs
+
+    /**
+     * The rewarded "watch an ad for 1 hour ad-free" offer is only for someone
+     * who has not bought Remove ads; unknown means not yet, so no offer.
+     */
+    fun mayOfferRewarded(adsRemoved: Boolean?): Boolean = adsRemoved == false
 }

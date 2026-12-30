@@ -365,6 +365,8 @@ Ad unit IDs live in `local.properties` (gitignored):
 ```properties
 admob.appId=ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX
 admob.bannerUnitId=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+admob.interstitialUnitId=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+admob.rewardedUnitId=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
 ```
 
 The fallbacks are Google's official **test** IDs, on purpose: a malformed AdMob

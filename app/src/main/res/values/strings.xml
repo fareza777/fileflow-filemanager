@@ -1045,12 +1045,15 @@
     <string name="remove_ads_summary">One-time purchase, no subscription</string>
     <string name="remove_ads_summary_price">One-time purchase · %1$s</string>
     <string name="remove_ads_summary_done">Ads removed. Thank you!</string>
-    <string name="remove_ads_desc">Pay once, never see a banner again. No subscription. The payment is handled by Google Play; FileFlow never sees your card or payment details.</string>
+    <string name="remove_ads_desc">Remove all ads forever with a one-time purchase. No subscription. The payment is handled by Google Play; FileFlow never sees your card or payment details.</string>
     <string name="remove_ads_button">Remove ads</string>
     <string name="remove_ads_button_price">Remove ads – %1$s</string>
     <string name="remove_ads_link">Remove ads</string>
     <string name="remove_ads_link_price">Remove ads – %1$s</string>
     <string name="remove_ads_restore">Restore purchases</string>
+    <string name="rewarded_ad_free_action">Watch an ad for 1 hour ad-free</string>
+    <string name="rewarded_ad_free_active">Ad-free: %1$s left</string>
+    <string name="rewarded_ad_not_ready">No ad is ready right now. Try again in a moment.</string>
     <string name="remove_ads_done">Ads are removed on this device. Thank you for supporting FileFlow!</string>
     <string name="settings_ads_desc_removed">Ads are removed. Nothing is requested from any ad network.</string>
     <string name="billing_purchased">Thank you! Ads are removed.</string>

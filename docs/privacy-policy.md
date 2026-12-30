@@ -11,7 +11,7 @@ plain language, what the app does and does not do with your information.
 - No account, no sign-up, no login.
 - No analytics, no crash reporting, no telemetry from us.
 - **Your files are never uploaded to us.** There is no FileFlow server.
-- The free app shows banner ads from **Google AdMob**. In the EEA, the UK and
+- The free app shows ads from **Google AdMob**: banner ads, occasional interstitial ads after a completed file operation, and an optional rewarded ad that removes ads for one hour. In the EEA, the UK and
   other regions where it is required, you are asked for consent first through
   Google's User Messaging Platform (UMP).
 - An optional one-time purchase, **Remove ads**, is handled entirely by
@@ -81,7 +81,7 @@ There is no FileFlow cloud and no developer server. Nothing is sent to us.
 ## Advertising and consent
 
 The free version shows a small banner ad on the Home, Tools and Settings
-screens. Ads never appear in the file browser, search results, previews, or
+screens. Interstitial ads appear only after a file operation you started has finished, never while you are browsing. Ads never appear in the file browser, search results, previews, or
 anywhere you are working with files.
 
 Ads are served by **Google AdMob**. To serve and measure ads, Google may

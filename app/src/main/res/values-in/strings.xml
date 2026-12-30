@@ -1025,12 +1025,15 @@
     <string name="remove_ads_summary">Sekali bayar, tanpa langganan</string>
     <string name="remove_ads_summary_price">Sekali bayar · %1$s</string>
     <string name="remove_ads_summary_done">Iklan dihapus. Terima kasih!</string>
-    <string name="remove_ads_desc">Bayar sekali, tidak ada banner lagi. Tanpa langganan. Pembayaran diproses oleh Google Play; FileFlow tidak pernah melihat kartu atau data pembayaranmu.</string>
+    <string name="remove_ads_desc">Hapus semua iklan selamanya dengan sekali bayar. Tanpa langganan. Pembayaran diproses oleh Google Play; FileFlow tidak pernah melihat kartu atau data pembayaranmu.</string>
     <string name="remove_ads_button">Hapus iklan</string>
     <string name="remove_ads_button_price">Hapus iklan – %1$s</string>
     <string name="remove_ads_link">Hapus iklan</string>
     <string name="remove_ads_link_price">Hapus iklan – %1$s</string>
     <string name="remove_ads_restore">Pulihkan pembelian</string>
+    <string name="rewarded_ad_free_action">Tonton iklan untuk 1 jam bebas iklan</string>
+    <string name="rewarded_ad_free_active">Bebas iklan: sisa %1$s</string>
+    <string name="rewarded_ad_not_ready">Belum ada iklan yang siap. Coba lagi sebentar lagi.</string>
     <string name="remove_ads_done">Iklan sudah dihapus di perangkat ini. Terima kasih sudah mendukung FileFlow!</string>
     <string name="settings_ads_desc_removed">Iklan dihapus. Tidak ada permintaan ke jaringan iklan mana pun.</string>
     <string name="billing_purchased">Terima kasih! Iklan dihapus.</string>

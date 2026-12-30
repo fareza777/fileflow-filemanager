@@ -38,6 +38,8 @@ class FileFlowApp : Application(), Configuration.Provider, ImageLoaderFactory {
 
     @Inject @ApplicationScope lateinit var applicationScope: CoroutineScope
 
+    @Inject lateinit var interstitialAds: com.fileflow.app.core.ads.InterstitialAdManager
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -77,6 +79,8 @@ class FileFlowApp : Application(), Configuration.Provider, ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // Records the app start time for the interstitial pacing rules.
+        interstitialAds.warmUp()
         // Channels exist before anything can post to them: a foreground service
         // that is the first to use a channel is rejected by the framework, and
         // that rejection kills the process.

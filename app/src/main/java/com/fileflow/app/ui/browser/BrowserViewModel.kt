@@ -7,6 +7,7 @@ import com.fileflow.app.core.model.FileCategory
 import com.fileflow.app.core.model.FileItem
 import com.fileflow.app.core.model.SortField
 import com.fileflow.app.core.model.SortOrder
+import com.fileflow.app.core.ads.AdMoments
 import com.fileflow.app.core.storage.ArchiveBrowser
 import com.fileflow.app.core.storage.ArchiveFormat
 import com.fileflow.app.core.storage.CollisionResolver
@@ -114,6 +115,7 @@ class BrowserViewModel @Inject constructor(
     private val indexRepository: FileIndexRepository,
     private val mediaScanner: MediaScanner,
     private val stripper: MetadataStripper,
+    private val adMoments: AdMoments,
     @ApplicationContext private val context: android.content.Context,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -257,6 +259,7 @@ class BrowserViewModel @Inject constructor(
                     // straight away; it did not exist when the index was built.
                     indexRepository.upsertPaths(listOf(path))
                     mediaScanner.announce(listOf(path))
+                    adMoments.operationSucceeded()
                     _messages.send(UiMessage.Info("${Formatters.bytes(bytes)} extracted"))
                 },
                 onFailure = { _messages.send(UiMessage.Info(it.message ?: "Could not extract")) },
@@ -485,6 +488,7 @@ class BrowserViewModel @Inject constructor(
         if (paths.isEmpty()) return
         runOperation(if (permanent) OperationKind.DELETE else OperationKind.TRASH) { onProgress ->
             val report = actions.delete(paths, permanent, onProgress)
+            if (report.succeeded > 0) adMoments.operationSucceeded()
             _messages.send(
                 UiMessage.Done(
                     text = outcome.deleted(report.succeeded, report.failed, toTrash = !permanent),
@@ -548,6 +552,7 @@ class BrowserViewModel @Inject constructor(
             } else {
                 actions.copy(paths, destination, policy, onProgress)
             }
+            if (report.succeeded > 0) adMoments.operationSucceeded()
             _messages.send(
                 UiMessage.Done(
                     "${report.succeeded} ${if (move) "moved" else "copied"}",
@@ -580,6 +585,7 @@ class BrowserViewModel @Inject constructor(
                 actions.copy(clipboard.paths, destination, ConflictPolicy.RENAME, onProgress)
             }
             if (clipboard.isCut) _state.update { it.copy(clipboard = null) }
+            if (report.succeeded > 0) adMoments.operationSucceeded()
             _messages.send(
                 UiMessage.Done(
                     "${report.succeeded} ${if (clipboard.isCut) "moved" else "copied"}",
@@ -638,6 +644,7 @@ class BrowserViewModel @Inject constructor(
             }
             result.fold(
                 onSuccess = {
+                    adMoments.operationSucceeded()
                     _messages.send(UiMessage.Info("${it.entries} items compressed"))
                 },
                 onFailure = {
@@ -663,6 +670,7 @@ class BrowserViewModel @Inject constructor(
             }
             result.fold(
                 onSuccess = {
+                    adMoments.operationSucceeded()
                     _messages.send(UiMessage.Info("${it.entries} items extracted"))
                 },
                 onFailure = {

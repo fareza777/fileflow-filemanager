@@ -74,6 +74,15 @@ class BillingManager @Inject constructor(
     /** null = not known yet (treated as "do not show ads"), true/false afterwards. */
     val adsRemoved: StateFlow<Boolean?> = _adsRemoved.asStateFlow()
 
+    // Hidden until the stored value is read, so a running ad-free hour never flashes an ad.
+    private val _adFreeUntil = MutableStateFlow(Long.MAX_VALUE)
+
+    /**
+     * Epoch ms until which a rewarded ad keeps every ad hidden; 0 when none
+     * was earned. Kept in the entitlement store so it survives a restart.
+     */
+    val adFreeUntil: StateFlow<Long> = _adFreeUntil.asStateFlow()
+
     private val _ui = MutableStateFlow(BillingUiState())
     val ui: StateFlow<BillingUiState> = _ui.asStateFlow()
 
@@ -88,7 +97,15 @@ class BillingManager @Inject constructor(
     init {
         scope.launch {
             _adsRemoved.value = runCatching { store.adsRemoved.first() }.getOrDefault(false)
+            _adFreeUntil.value = runCatching { store.adFreeUntil.first() }.getOrDefault(0L)
         }
+    }
+
+    /** Reward earned from a rewarded ad: no ads for the next hour. */
+    suspend fun grantAdFreeHour(nowMs: Long = System.currentTimeMillis()) {
+        val until = nowMs + AD_FREE_REWARD_MS
+        store.setAdFreeUntil(until)
+        _adFreeUntil.value = until
     }
 
     /** Startup and resume: re-reads purchases from Play and the price if missing. */
@@ -286,3 +303,6 @@ class BillingManager @Inject constructor(
         token = purchaseToken,
     )
 }
+
+/** How long one rewarded ad keeps ads away. */
+const val AD_FREE_REWARD_MS = 60 * 60 * 1000L
